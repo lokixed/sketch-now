@@ -17,42 +17,54 @@ A minimal collaborative drawing canvas built with Vite, vanilla JavaScript, and 
 
 ## Requirements
 
-- Node.js 20 or newer (Node 22 LTS is recommended).
-- npm.
+- [Bun](https://bun.com/) (latest stable version recommended).
 - A modern browser with WebRTC and Web Crypto support.
 - Internet access for Trystero's peer discovery/signaling and normal WebRTC connectivity.
 
-## Run locally
+> **Package manager/runtime:** This project can be installed and run with Bun. You do not need npm or a separate Node.js installation for the normal development and build workflow.
 
-1. Extract the ZIP and open a terminal in the `open-canvas` folder.
-2. Install dependencies:
+## Run locally with Bun
 
-   ```bash
-   npm install
-   ```
-
-3. Start the development server:
+1. Install Bun by following the [official installation guide](https://bun.com/docs/installation).
+2. Extract the ZIP and open a terminal in the `open-canvas` folder.
+3. Install dependencies:
 
    ```bash
-   npm run dev
+   bun install
    ```
 
-4. Open the local URL printed by Vite, usually `http://localhost:5173`.
+4. Start the development server:
 
-5. Click **Copy invite** to copy the room URL. Everyone must open the same URL to join that room.
+   ```bash
+   bun run dev
+   ```
+
+5. Open the local URL printed by Vite, usually `http://localhost:5173`.
+6. Click **Copy invite** to copy the room URL. Everyone must open the same URL to join that room.
 
 To test with two participants on one computer, open the same URL in two different browsers or in a normal and private/incognito window. This project uses Trystero's `identity: 'none'` mode so each tab gets its own participant identity.
 
-**Sharing beyond your computer:** the copied link contains the exact host name you are using. A `localhost` link only works on your own computer. For other devices on your LAN, use a host name/IP they can reach and account for browser secure-context requirements. For remote collaborators, build the app and host the `dist/` folder over HTTPS; a static hosting provider is sufficient.
+Bun creates a `bun.lock` lockfile when dependencies are installed. Keep that file with the project if you want reproducible installs.
 
 ## Build for hosting
 
+Create a production build:
+
 ```bash
-npm run build
-npm run preview
+bun run build
+```
+
+Preview the production build locally:
+
+```bash
+bun run preview
 ```
 
 The production files are generated in `dist/`. You can host that folder on any static hosting provider that serves HTTPS. WebRTC features generally require a secure context; `localhost` is also treated as secure by browsers.
+
+## Sharing with other people
+
+The copied invite link contains the exact host name you are using. A `localhost` link only works on your own computer. For other devices on your local network, use a host name or IP address they can reach and account for browser secure-context requirements. For remote collaborators, build the app and host the `dist/` folder over HTTPS; a static hosting provider is sufficient.
 
 ## Important configuration before public deployment
 
@@ -98,3 +110,12 @@ open-canvas/
     ├── main.js
     └── styles.css
 ```
+
+## Useful Bun commands
+
+| Task | Command |
+|---|---|
+| Install dependencies | `bun install` |
+| Start development server | `bun run dev` |
+| Create production build | `bun run build` |
+| Preview production build | `bun run preview` |

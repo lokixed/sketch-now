@@ -18,6 +18,10 @@ const elements = {
   undoButton: document.querySelector('#undo-button'),
   downloadButton: document.querySelector('#download-button'),
   clearButton: document.querySelector('#clear-button'),
+  canvasCard: document.querySelector('.canvas-card'),
+  eraserButton: document.querySelector('#eraser-button'),
+  fullscreenButton: document.querySelector('#fullscreen-button'),
+  themeToggle: document.querySelector('#theme-toggle'),
   toast: document.querySelector('#toast')
 };
 
@@ -30,6 +34,29 @@ let queuedPoints = [];
 let frameRequest = 0;
 let toastTimer = null;
 let joining = false;
+let eraserSelected = false;
+
+function getInitialTheme() {
+  const savedTheme = localStorage.getItem('open-canvas-theme');
+  if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  elements.themeToggle.setAttribute('aria-label', `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`);
+  elements.themeToggle.title = `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#11151c' : '#f5f6f8');
+  renderer.setBackground(theme === 'dark' ? '#171b22' : '#ffffff');
+}
+
+applyTheme(getInitialTheme());
+
+elements.themeToggle.addEventListener('click', () => {
+  const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('open-canvas-theme', nextTheme);
+  applyTheme(nextTheme);
+});
 
 function generateRoomId() {
   const randomPart = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 7);
@@ -177,6 +204,7 @@ elements.canvas.addEventListener('pointerdown', (event) => {
   const size = Number(elements.sizeInput.value);
   drawingStrokeId = connection.beginStroke({
     color: selectedColor,
+    tool: eraserSelected ? 'eraser' : 'pen',
     size: renderer.getNormalizedBrushSize(size),
     point: renderer.getNormalizedPoint(event)
   });
@@ -207,6 +235,38 @@ elements.sizeInput.addEventListener('input', () => {
   elements.sizeValue.value = `${elements.sizeInput.value} px`;
   elements.sizeValue.textContent = `${elements.sizeInput.value} px`;
 });
+
+elements.eraserButton.addEventListener('click', () => {
+  eraserSelected = !eraserSelected;
+  elements.eraserButton.setAttribute('aria-pressed', String(eraserSelected));
+  elements.canvas.dataset.tool = eraserSelected ? 'eraser' : 'pen';
+  elements.eraserButton.setAttribute('aria-label', eraserSelected ? 'Switch to pen' : 'Select eraser');
+  showToast(eraserSelected ? 'Eraser selected. Draw over marks to erase them.' : 'Pen selected.');
+});
+
+function updateFullscreenButton() {
+  const isFullscreen = document.fullscreenElement === elements.canvasCard;
+  const label = isFullscreen ? 'Exit full screen' : 'Expand canvas to full screen';
+  elements.fullscreenButton.querySelector('span').textContent = isFullscreen ? 'Exit full screen' : 'Full screen';
+  elements.fullscreenButton.setAttribute('aria-label', label);
+  elements.fullscreenButton.title = label;
+}
+
+elements.fullscreenButton.addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement === elements.canvasCard) {
+      await document.exitFullscreen();
+    } else {
+      await elements.canvasCard.requestFullscreen();
+    }
+  } catch (error) {
+    console.error(error);
+    showToast(`Could not change canvas display: ${error.message}`);
+  }
+});
+
+document.addEventListener('fullscreenchange', updateFullscreenButton);
+elements.fullscreenButton.hidden = !elements.canvasCard.requestFullscreen;
 
 elements.joinButton.addEventListener('click', () => joinRoom(elements.roomInput.value));
 elements.roomInput.addEventListener('keydown', (event) => {

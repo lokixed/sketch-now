@@ -31,6 +31,10 @@
             <span class="status-dot"></span>
             <span id="connection-label">Starting room…</span>
           </div>
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch theme">
+            <svg class="theme-icon theme-icon-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2v2m0 12v2M2 10h2m12 0h2M4.3 4.3l1.4 1.4m8.6 8.6 1.4 1.4m0-11.4-1.4 1.4M5.7 14.3l-1.4 1.4"/></svg>
+            <svg class="theme-icon theme-icon-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5 7 7 0 1 0 16.5 12.2Z"/></svg>
+          </button>
           <label class="sr-only" for="room-input">Room name</label>
           <input id="room-input" class="room-input" type="text" maxlength="40" spellcheck="false" autocomplete="off" />
           <button id="join-button" class="button button-secondary" type="button">Join room</button>
@@ -57,18 +61,21 @@
         <section class="toolbar" aria-label="Drawing tools">
           <div class="tool-group color-group">
             <span class="tool-label">PEN COLOR</span>
-            <div class="swatches" role="group" aria-label="Quick pen colors">
-              <button class="swatch is-selected" data-color="#20242c" style="--swatch:#20242c" type="button" aria-label="Dark graphite" title="Dark graphite"></button>
-              <button class="swatch" data-color="#e05252" style="--swatch:#e05252" type="button" aria-label="Red" title="Red"></button>
-              <button class="swatch" data-color="#e69b36" style="--swatch:#e69b36" type="button" aria-label="Orange" title="Orange"></button>
-              <button class="swatch" data-color="#35a477" style="--swatch:#35a477" type="button" aria-label="Green" title="Green"></button>
-              <button class="swatch" data-color="#3984d6" style="--swatch:#3984d6" type="button" aria-label="Blue" title="Blue"></button>
-              <button class="swatch" data-color="#9064cf" style="--swatch:#9064cf" type="button" aria-label="Violet" title="Violet"></button>
+            <div class="color-controls">
+              <div class="swatches" role="group" aria-label="Quick pen colors">
+                <button class="swatch is-selected" data-color="#20242c" style="--swatch:#20242c" type="button" aria-label="Dark graphite" title="Dark graphite"></button>
+                <button class="swatch" data-color="#ffffff" style="--swatch:#ffffff" type="button" aria-label="White" title="White"></button>
+                <button class="swatch" data-color="#e05252" style="--swatch:#e05252" type="button" aria-label="Red" title="Red"></button>
+                <button class="swatch" data-color="#e69b36" style="--swatch:#e69b36" type="button" aria-label="Orange" title="Orange"></button>
+                <button class="swatch" data-color="#35a477" style="--swatch:#35a477" type="button" aria-label="Green" title="Green"></button>
+                <button class="swatch" data-color="#3984d6" style="--swatch:#3984d6" type="button" aria-label="Blue" title="Blue"></button>
+                <button class="swatch" data-color="#9064cf" style="--swatch:#9064cf" type="button" aria-label="Violet" title="Violet"></button>
+              </div>
+              <label class="custom-color" title="Choose a custom color">
+                <input id="color-input" type="color" value="#20242c" aria-label="Custom pen color" />
+                <span aria-hidden="true">+</span>
+              </label>
             </div>
-            <label class="custom-color" title="Choose a custom color">
-              <input id="color-input" type="color" value="#20242c" aria-label="Custom pen color" />
-              <span aria-hidden="true">+</span>
-            </label>
           </div>
 
           <div class="toolbar-divider" aria-hidden="true"></div>
@@ -90,7 +97,20 @@
               <strong>Shared canvas</strong>
               <span class="canvas-room-label" id="canvas-room-label"></span>
             </div>
-            <span class="canvas-hint">Use your mouse, pen, or finger to draw</span>
+            <div class="canvas-heading-actions">
+              <span class="canvas-hint">Use your mouse, pen, or finger to draw</span>
+              <div class="canvas-action-buttons">
+                <button id="eraser-button" class="button button-secondary eraser-button" type="button" aria-pressed="false" aria-label="Select eraser" title="Erase by drawing over strokes">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3.3 11.7 7.8-7.8a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8l-7.8 7.8H6.5l-3.2-3.2a2 2 0 0 1 0-2.8Z"/><path d="m7 8 6 6m-2.9 3.7 3-3"/></svg>
+                  <span>Eraser</span>
+                </button>
+                <button id="fullscreen-button" class="button button-secondary fullscreen-button" type="button" aria-label="Expand canvas to full screen" title="Expand canvas to full screen">
+                  <svg class="fullscreen-expand-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg>
+                  <svg class="fullscreen-exit-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h4V3m6 0v4h4M7 17v-4H3m14 0h-4v4"/></svg>
+                  <span>Full screen</span>
+                </button>
+              </div>
+            </div>
           </div>
           <div class="canvas-wrap">
             <canvas id="drawing-canvas" aria-label="Shared drawing area" role="img"></canvas>

@@ -43,6 +43,7 @@ function makeSafeStroke(data, userId) {
   if (!data || typeof data !== 'object') return null;
   if (typeof data.id !== 'string' || data.id.length > 140) return null;
   if (typeof userId !== 'string' || !data.id.startsWith(`${userId}:`)) return null;
+  if (data.tool !== undefined && data.tool !== 'pen' && data.tool !== 'eraser') return null;
   if (!isValidEpoch(data.epoch) || !isValidColor(data.color)) return null;
   if (!Number.isFinite(data.size) || data.size < 0.001 || data.size > 0.08) return null;
   if (!Array.isArray(data.points) || data.points.length < 1 || data.points.length > MAX_INCOMING_POINTS) return null;
@@ -53,6 +54,7 @@ function makeSafeStroke(data, userId) {
     userId,
     epoch: { counter: data.epoch.counter, actor: data.epoch.actor },
     color: data.color,
+    tool: data.tool ?? 'pen',
     size: data.size,
     points: data.points.map(([x, y]) => [x, y]),
     complete: Boolean(data.complete)
@@ -65,6 +67,7 @@ function cloneStroke(stroke) {
     userId: stroke.userId,
     epoch: { ...stroke.epoch },
     color: stroke.color,
+    tool: stroke.tool ?? 'pen',
     size: stroke.size,
     points: stroke.points.map(([x, y]) => [x, y]),
     complete: stroke.complete
@@ -86,6 +89,19 @@ function mergeStroke(existing, incoming) {
   };
 }
 
+function assertWebCryptoAvailable() {
+  const isAvailable =
+    globalThis.isSecureContext === true &&
+    typeof globalThis.crypto?.subtle?.generateKey === 'function';
+
+  if (!isAvailable) {
+    throw new Error(
+      'Web Crypto is unavailable. Open Open Canvas using HTTPS. ' +
+      'Mobile devices cannot use Web Crypto through an HTTP LAN IP address.'
+    );
+  }
+}
+
 /**
  * Connect to a Trystero room and expose a small drawing-oriented API.
  * Stroke events travel as live P2P messages. A request/response action shares
@@ -93,6 +109,8 @@ function mergeStroke(existing, incoming) {
  * epoch so an old in-flight stroke cannot reappear after the board is cleared.
  */
 export async function connectToRoom(roomId, callbacks = {}) {
+  assertWebCryptoAvailable();
+
   const room = joinRoom(
     {
       appId: APP_ID,
@@ -277,8 +295,8 @@ export async function connectToRoom(roomId, callbacks = {}) {
       return Array.from(strokes.values());
     },
 
-    beginStroke({ color, size, point }) {
-      if (!isValidColor(color) || !Number.isFinite(size) || !isValidPoint(point)) {
+    beginStroke({ color, size, point, tool = 'pen' }) {
+      if (!isValidColor(color) || (tool !== 'pen' && tool !== 'eraser') || !Number.isFinite(size) || !isValidPoint(point)) {
         throw new Error('Invalid drawing settings.');
       }
 
@@ -287,7 +305,8 @@ export async function connectToRoom(roomId, callbacks = {}) {
         id,
         userId,
         epoch: { ...epoch },
-        color,
+        color: tool === 'eraser' ? '#ffffff' : color,
+        tool,
         size: Math.max(0.001, Math.min(0.08, size)),
         points: [[point[0], point[1]]],
         complete: false

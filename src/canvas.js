@@ -4,11 +4,12 @@ export function createCanvasRenderer(canvas, onResize) {
   let height = 0;
   let pixelRatio = 1;
   let lastStrokes = [];
+  let backgroundColor = '#ffffff';
 
   function paint(strokes) {
     if (!width || !height) return;
     context.save();
-    context.fillStyle = '#ffffff';
+    context.fillStyle = backgroundColor;
     context.fillRect(0, 0, width, height);
     context.restore();
     for (const stroke of strokes) drawStroke(stroke);
@@ -41,8 +42,9 @@ export function createCanvasRenderer(canvas, onResize) {
     const points = stroke.points;
 
     context.save();
-    context.strokeStyle = stroke.color;
-    context.fillStyle = stroke.color;
+    const color = stroke.tool === 'eraser' ? backgroundColor : stroke.color;
+    context.strokeStyle = color;
+    context.fillStyle = color;
     context.lineWidth = lineWidth;
     context.lineCap = 'round';
     context.lineJoin = 'round';
@@ -91,6 +93,10 @@ export function createCanvasRenderer(canvas, onResize) {
 
   return {
     render,
+    setBackground(color) {
+      backgroundColor = color;
+      paint(lastStrokes);
+    },
     getNormalizedPoint,
     getNormalizedBrushSize,
     exportPng() {
