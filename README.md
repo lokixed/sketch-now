@@ -64,6 +64,15 @@ bun run preview
 
 The production files are generated in `dist/`. You can host that folder on any static hosting provider that serves HTTPS. WebRTC features generally require a secure context; `localhost` is also treated as secure by browsers.
 
+## Deploy to Firebase Hosting
+
+The Firebase Hosting configuration publishes the Vite production build from `dist/`. Sign in to Firebase CLI and make sure the project configured in `.firebaserc` is available, then run:
+
+```bash
+bun run build
+bunx firebase-tools deploy --only hosting
+```
+
 ## Sharing with other people
 
 The copied invite link contains the exact host name you are using. A `localhost` link only works on your own computer. For other devices on your local network, use a host name or IP address they can reach and account for browser secure-context requirements. For remote collaborators, build the app and host the `dist/` folder over HTTPS; a static hosting provider is sufficient.
