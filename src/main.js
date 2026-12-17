@@ -1,23 +1,33 @@
 import './styles.css';
+import QRCode from 'qrcode';
 import { createCanvasRenderer } from './canvas.js';
 import { connectToRoom } from './collaboration.js';
 
 const elements = {
   canvas: document.querySelector('#drawing-canvas'),
   roomInput: document.querySelector('#room-input'),
+  qrButton: document.querySelector('#qr-button'),
+  qrDialog: document.querySelector('#qr-dialog'),
+  qrCanvas: document.querySelector('#qr-canvas'),
+  qrRoomCode: document.querySelector('#qr-room-code'),
+  qrCloseButton: document.querySelector('#qr-close-button'),
   joinButton: document.querySelector('#join-button'),
   copyButton: document.querySelector('#copy-button'),
   connectionStatus: document.querySelector('#connection-status'),
   connectionLabel: document.querySelector('#connection-label'),
   participantLabel: document.querySelector('#participant-label'),
   canvasRoomLabel: document.querySelector('#canvas-room-label'),
-  colorInput: document.querySelector('#color-input'),
-  sizeInput: document.querySelector('#size-input'),
-  sizeValue: document.querySelector('#size-value'),
+  colorInputs: Array.from(document.querySelectorAll('input[type="color"]')),
+  sizeInputs: Array.from(document.querySelectorAll('.size-slider')),
+  sizeValues: Array.from(document.querySelectorAll('.size-value')),
   swatches: Array.from(document.querySelectorAll('.swatch')),
   undoButton: document.querySelector('#undo-button'),
+  fullscreenUndoButton: document.querySelector('#fullscreen-undo-button'),
   downloadButton: document.querySelector('#download-button'),
+  fullscreenDownloadButton: document.querySelector('#fullscreen-download-button'),
   clearButton: document.querySelector('#clear-button'),
+  fullscreenClearButton: document.querySelector('#fullscreen-clear-button'),
+  fullscreenMoreMenu: document.querySelector('#fullscreen-more-menu'),
   canvasCard: document.querySelector('.canvas-card'),
   eraserButton: document.querySelector('#eraser-button'),
   fullscreenButton: document.querySelector('#fullscreen-button'),
@@ -28,8 +38,12 @@ const elements = {
 const renderer = createCanvasRenderer(elements.canvas);
 let connection = null;
 let currentRoomId = '';
-let selectedColor = elements.colorInput.value;
+let selectedColor = elements.colorInputs[0].value;
+let followThemePen = true;
 let drawingStrokeId = null;
+let drawingPointerId = null;
+let drawingPointerType = null;
+const activePenPointers = new Set();
 let queuedPoints = [];
 let frameRequest = 0;
 let toastTimer = null;
@@ -44,6 +58,18 @@ function getInitialTheme() {
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
+  for (const swatch of elements.swatches) {
+    if (!swatch.dataset.lightColor) continue;
+    const color = theme === 'dark' ? swatch.dataset.darkColor : swatch.dataset.lightColor;
+    const label = theme === 'dark' ? swatch.dataset.darkLabel : swatch.dataset.lightLabel;
+    swatch.dataset.color = color;
+    swatch.style.setProperty('--swatch', color);
+    swatch.setAttribute('aria-label', label);
+    swatch.title = label;
+  }
+  if (followThemePen) {
+    updateSelectedColor(theme === 'dark' ? '#ffffff' : '#20242c', true);
+  }
   elements.themeToggle.setAttribute('aria-label', `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`);
   elements.themeToggle.title = `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#11151c' : '#f5f6f8');
@@ -59,11 +85,18 @@ elements.themeToggle.addEventListener('click', () => {
 });
 
 function generateRoomId() {
-  const randomPart = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 7);
-  return `sketch-${randomPart}`;
+  const values = crypto.getRandomValues(new Uint8Array(8));
+  const digits = Array.from(values.slice(0, 6), (value) => value % 10).join('');
+  const letters = Array.from(values.slice(6), (value) => String.fromCharCode(65 + value % 26)).join('');
+  return `${digits.slice(0, 3)}-${digits.slice(3)}-${letters}`;
 }
 
 function normalizeRoomId(value) {
+  const compactCode = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (/^\d{6}[A-Z]{2}$/.test(compactCode)) {
+    return `${compactCode.slice(0, 3)}-${compactCode.slice(3, 6)}-${compactCode.slice(6)}`;
+  }
+
   return value
     .trim()
     .toLowerCase()
@@ -77,6 +110,12 @@ function updatePageUrl(roomId) {
   const url = new URL(window.location.href);
   url.searchParams.set('room', roomId);
   window.history.replaceState({}, '', url);
+}
+
+function getInviteUrl() {
+  const inviteUrl = new URL(window.location.href);
+  inviteUrl.searchParams.set('room', currentRoomId);
+  return inviteUrl.toString();
 }
 
 function showToast(message) {
@@ -106,11 +145,13 @@ function updateCanvas(strokes = []) {
   renderer.render(strokes);
   const hasOwnStroke = strokes.some((stroke) => stroke.userId === connection?.userId);
   elements.undoButton.disabled = !hasOwnStroke;
+  elements.fullscreenUndoButton.disabled = !hasOwnStroke;
 }
 
-function updateSelectedColor(color) {
+function updateSelectedColor(color, shouldFollowTheme = false) {
   selectedColor = color.toLowerCase();
-  elements.colorInput.value = selectedColor;
+  followThemePen = shouldFollowTheme;
+  for (const colorInput of elements.colorInputs) colorInput.value = selectedColor;
   for (const swatch of elements.swatches) {
     swatch.classList.toggle('is-selected', swatch.dataset.color === selectedColor);
   }
@@ -196,12 +237,29 @@ function finishCurrentStroke() {
 }
 
 elements.canvas.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'pen') {
+    activePenPointers.add(event.pointerId);
+    if (drawingPointerType === 'touch' && drawingStrokeId) {
+      connection?.undoLastMine();
+      drawingStrokeId = null;
+      drawingPointerId = null;
+      drawingPointerType = null;
+      queuedPoints = [];
+      if (frameRequest) cancelAnimationFrame(frameRequest);
+      frameRequest = 0;
+      delete elements.canvas.dataset.drawing;
+    }
+  }
+
   if (!connection || joining || drawingStrokeId) return;
+  if (event.pointerType === 'touch' && activePenPointers.size > 0) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
 
   event.preventDefault();
   elements.canvas.setPointerCapture(event.pointerId);
-  const size = Number(elements.sizeInput.value);
+  drawingPointerId = event.pointerId;
+  drawingPointerType = event.pointerType;
+  const size = Number(elements.sizeInputs[0].value);
   drawingStrokeId = connection.beginStroke({
     color: selectedColor,
     tool: eraserSelected ? 'eraser' : 'pen',
@@ -212,28 +270,38 @@ elements.canvas.addEventListener('pointerdown', (event) => {
 });
 
 elements.canvas.addEventListener('pointermove', (event) => {
-  if (!drawingStrokeId || !connection) return;
+  if (!drawingStrokeId || !connection || event.pointerId !== drawingPointerId) return;
   event.preventDefault();
   queuedPoints.push(renderer.getNormalizedPoint(event));
   if (!frameRequest) frameRequest = requestAnimationFrame(flushQueuedPoints);
 });
 
 for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-  elements.canvas.addEventListener(eventName, () => {
+  elements.canvas.addEventListener(eventName, (event) => {
+    if (event.pointerType === 'pen') activePenPointers.delete(event.pointerId);
+    if (event.pointerId !== drawingPointerId) return;
     finishCurrentStroke();
+    drawingPointerId = null;
+    drawingPointerType = null;
     delete elements.canvas.dataset.drawing;
   });
 }
 
 elements.swatches.forEach((swatch) => {
-  swatch.addEventListener('click', () => updateSelectedColor(swatch.dataset.color));
+  swatch.addEventListener('click', () => {
+    updateSelectedColor(swatch.dataset.color, swatch.classList.contains('theme-pen-swatch'));
+  });
 });
 
-elements.colorInput.addEventListener('input', (event) => updateSelectedColor(event.target.value));
+elements.colorInputs.forEach((colorInput) => {
+  colorInput.addEventListener('input', (event) => updateSelectedColor(event.target.value));
+});
 
-elements.sizeInput.addEventListener('input', () => {
-  elements.sizeValue.value = `${elements.sizeInput.value} px`;
-  elements.sizeValue.textContent = `${elements.sizeInput.value} px`;
+elements.sizeInputs.forEach((sizeInput) => {
+  sizeInput.addEventListener('input', () => {
+    for (const syncedInput of elements.sizeInputs) syncedInput.value = sizeInput.value;
+    for (const sizeValue of elements.sizeValues) sizeValue.textContent = `${sizeInput.value} px`;
+  });
 });
 
 elements.eraserButton.addEventListener('click', () => {
@@ -259,6 +327,7 @@ elements.fullscreenButton.addEventListener('click', async () => {
     } else {
       await elements.canvasCard.requestFullscreen();
     }
+    updateFullscreenButton();
   } catch (error) {
     console.error(error);
     showToast(`Could not change canvas display: ${error.message}`);
@@ -273,11 +342,30 @@ elements.roomInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') joinRoom(elements.roomInput.value);
 });
 
-elements.copyButton.addEventListener('click', async () => {
-  const inviteUrl = new URL(window.location.href);
-  inviteUrl.searchParams.set('room', currentRoomId);
+elements.qrButton.addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(inviteUrl.toString());
+    await QRCode.toCanvas(elements.qrCanvas, getInviteUrl(), {
+      width: 256,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#11151c', light: '#ffffff' }
+    });
+    elements.qrRoomCode.textContent = currentRoomId;
+    elements.qrDialog.showModal();
+  } catch (error) {
+    console.error(error);
+    showToast(`Could not create QR code: ${error.message}`);
+  }
+});
+
+elements.qrCloseButton.addEventListener('click', () => elements.qrDialog.close());
+elements.qrDialog.addEventListener('click', (event) => {
+  if (event.target === elements.qrDialog) elements.qrDialog.close();
+});
+
+elements.copyButton.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(getInviteUrl());
     showToast('Invite link copied to clipboard.');
   } catch {
     showToast('Clipboard access is unavailable in this browser context. Copy the page URL instead.');
@@ -289,6 +377,16 @@ elements.undoButton.addEventListener('click', () => {
   if (connection.undoLastMine()) showToast('Your last stroke was removed.');
 });
 
+elements.fullscreenUndoButton.addEventListener('click', () => {
+  elements.fullscreenMoreMenu.open = false;
+  elements.undoButton.click();
+});
+
+elements.fullscreenDownloadButton.addEventListener('click', () => {
+  elements.fullscreenMoreMenu.open = false;
+  elements.downloadButton.click();
+});
+
 elements.clearButton.addEventListener('click', () => {
   if (!connection) return;
   const approved = window.confirm('Clear the shared canvas for everyone in this room?');
@@ -296,6 +394,11 @@ elements.clearButton.addEventListener('click', () => {
   finishCurrentStroke();
   connection.clearAll();
   showToast('The shared canvas has been cleared.');
+});
+
+elements.fullscreenClearButton.addEventListener('click', () => {
+  elements.fullscreenMoreMenu.open = false;
+  elements.clearButton.click();
 });
 
 elements.downloadButton.addEventListener('click', async () => {
@@ -322,5 +425,5 @@ window.addEventListener('beforeunload', () => {
 
 const initialRoom = normalizeRoomId(new URLSearchParams(window.location.search).get('room') || '') || generateRoomId();
 elements.roomInput.value = initialRoom;
-updateSelectedColor(selectedColor);
+updateSelectedColor(selectedColor, true);
 joinRoom(initialRoom);

@@ -35,8 +35,12 @@
             <svg class="theme-icon theme-icon-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2v2m0 12v2M2 10h2m12 0h2M4.3 4.3l1.4 1.4m8.6 8.6 1.4 1.4m0-11.4-1.4 1.4M5.7 14.3l-1.4 1.4"/></svg>
             <svg class="theme-icon theme-icon-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5 7 7 0 1 0 16.5 12.2Z"/></svg>
           </button>
-          <label class="sr-only" for="room-input">Room name</label>
-          <input id="room-input" class="room-input" type="text" maxlength="40" spellcheck="false" autocomplete="off" />
+          <label class="sr-only" for="room-input">Room code</label>
+          <input id="room-input" class="room-input" type="text" maxlength="40" placeholder="000-000-XX" spellcheck="false" autocomplete="off" />
+          <button id="qr-button" class="button button-secondary qr-button" type="button" aria-label="Show QR code for room invite" title="Show QR code">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2v2h-2zM15 12h2v5h-5v-2"/></svg>
+            <span>QR</span>
+          </button>
           <button id="join-button" class="button button-secondary" type="button">Join room</button>
           <button id="copy-button" class="button button-primary" type="button">
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="6" width="9" height="11" rx="2"/><path d="M5 13H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v1"/></svg>
@@ -58,38 +62,6 @@
           </div>
         </section>
 
-        <section class="toolbar" aria-label="Drawing tools">
-          <div class="tool-group color-group">
-            <span class="tool-label">PEN COLOR</span>
-            <div class="color-controls">
-              <div class="swatches" role="group" aria-label="Quick pen colors">
-                <button class="swatch is-selected" data-color="#20242c" style="--swatch:#20242c" type="button" aria-label="Dark graphite" title="Dark graphite"></button>
-                <button class="swatch" data-color="#ffffff" style="--swatch:#ffffff" type="button" aria-label="White" title="White"></button>
-                <button class="swatch" data-color="#e05252" style="--swatch:#e05252" type="button" aria-label="Red" title="Red"></button>
-                <button class="swatch" data-color="#e69b36" style="--swatch:#e69b36" type="button" aria-label="Orange" title="Orange"></button>
-                <button class="swatch" data-color="#35a477" style="--swatch:#35a477" type="button" aria-label="Green" title="Green"></button>
-                <button class="swatch" data-color="#3984d6" style="--swatch:#3984d6" type="button" aria-label="Blue" title="Blue"></button>
-                <button class="swatch" data-color="#9064cf" style="--swatch:#9064cf" type="button" aria-label="Violet" title="Violet"></button>
-              </div>
-              <label class="custom-color" title="Choose a custom color">
-                <input id="color-input" type="color" value="#20242c" aria-label="Custom pen color" />
-                <span aria-hidden="true">+</span>
-              </label>
-            </div>
-          </div>
-
-          <div class="toolbar-divider" aria-hidden="true"></div>
-
-          <div class="tool-group size-group">
-            <label class="tool-label" for="size-input">PEN SIZE <output id="size-value" for="size-input">6 px</output></label>
-            <input id="size-input" class="size-slider" type="range" min="2" max="32" step="1" value="6" />
-          </div>
-
-          <div class="toolbar-spacer"></div>
-
-          <div class="tool-hint"><span class="hint-dot"></span> Everyone can draw</div>
-        </section>
-
         <section class="canvas-card" aria-label="Shared drawing canvas">
           <div class="canvas-heading">
             <div class="canvas-heading-left">
@@ -100,6 +72,37 @@
             <div class="canvas-heading-actions">
               <span class="canvas-hint">Use your mouse, pen, or finger to draw</span>
               <div class="canvas-action-buttons">
+                <div class="canvas-tools" role="group" aria-label="Canvas drawing tools">
+                  <div class="tool-group color-group">
+                    <span class="tool-label">PEN COLOR</span>
+                    <div class="color-controls">
+                      <div class="swatches" role="group" aria-label="Quick pen colors">
+                        <button class="swatch theme-pen-swatch is-selected" data-light-color="#20242c" data-dark-color="#ffffff" data-light-label="Black pen for light theme" data-dark-label="White pen for dark theme" data-color="#20242c" style="--swatch:#20242c" type="button" aria-label="Black pen for light theme" title="Black pen for light theme; white pen for dark theme"></button>
+                        <button class="swatch inverse-theme-pen-swatch" data-light-color="#ffffff" data-dark-color="#20242c" data-light-label="White pen for light theme" data-dark-label="Black pen for dark theme" data-color="#ffffff" style="--swatch:#ffffff" type="button" aria-label="White pen for light theme" title="White pen for light theme; black pen for dark theme"></button>
+                        <button class="swatch" data-color="#e05252" style="--swatch:#e05252" type="button" aria-label="Red" title="Red"></button>
+                        <button class="swatch" data-color="#e69b36" style="--swatch:#e69b36" type="button" aria-label="Orange" title="Orange"></button>
+                        <button class="swatch" data-color="#35a477" style="--swatch:#35a477" type="button" aria-label="Green" title="Green"></button>
+                        <button class="swatch" data-color="#3984d6" style="--swatch:#3984d6" type="button" aria-label="Blue" title="Blue"></button>
+                        <button class="swatch" data-color="#9064cf" style="--swatch:#9064cf" type="button" aria-label="Violet" title="Violet"></button>
+                      </div>
+                      <label class="custom-color" title="Choose a custom color">
+                        <input class="color-input" type="color" value="#20242c" aria-label="Custom pen color" />
+                        <span aria-hidden="true">+</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="toolbar-divider" aria-hidden="true"></div>
+                  <details class="canvas-size-control">
+                    <summary class="button button-secondary canvas-size-button" aria-label="Adjust pen size" title="Adjust pen size">
+                      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M6 7h8m-8 6h8"/><circle cx="10" cy="10" r="2"/></svg>
+                      <span class="size-value">6 px</span>
+                    </summary>
+                    <div class="canvas-size-panel">
+                      <label class="canvas-size-label" for="canvas-size-input">PEN SIZE <output class="size-value" for="canvas-size-input">6 px</output></label>
+                      <input id="canvas-size-input" class="size-slider vertical-size-slider" type="range" min="2" max="32" step="1" value="6" aria-label="Pen size" />
+                    </div>
+                  </details>
+                </div>
                 <button id="eraser-button" class="button button-secondary eraser-button" type="button" aria-pressed="false" aria-label="Select eraser" title="Erase by drawing over strokes">
                   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3.3 11.7 7.8-7.8a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8l-7.8 7.8H6.5l-3.2-3.2a2 2 0 0 1 0-2.8Z"/><path d="m7 8 6 6m-2.9 3.7 3-3"/></svg>
                   <span>Eraser</span>
@@ -109,6 +112,26 @@
                   <svg class="fullscreen-exit-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h4V3m6 0v4h4M7 17v-4H3m14 0h-4v4"/></svg>
                   <span>Full screen</span>
                 </button>
+                <details id="fullscreen-more-menu" class="fullscreen-more">
+                  <summary class="button button-secondary fullscreen-more-button" aria-label="More canvas actions" title="More canvas actions">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1"/><circle cx="10" cy="10" r="1"/><circle cx="16" cy="10" r="1"/></svg>
+                    <span>More</span>
+                  </summary>
+                  <div class="fullscreen-menu-panel">
+                    <button id="fullscreen-undo-button" class="button button-secondary" type="button" disabled>
+                      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 7 3.5 10.5 7 14"/><path d="M4 10.5h7a5 5 0 1 1 0 10" transform="translate(0 -3)"/></svg>
+                      Undo my last stroke
+                    </button>
+                    <button id="fullscreen-download-button" class="button button-secondary" type="button">
+                      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m0 0 3.5-3.5M10 12 6.5 8.5M3 14v3h14v-3"/></svg>
+                      Download PNG
+                    </button>
+                    <button id="fullscreen-clear-button" class="button button-danger" type="button">
+                      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 5V3h4v2m-6 0 1 12h6l1-12M8.5 8v6m3-6v6"/></svg>
+                      Clear canvas for everyone
+                    </button>
+                  </div>
+                </details>
               </div>
             </div>
           </div>
@@ -139,6 +162,22 @@
           <span>Powered by <a href="https://trystero.dev/" target="_blank" rel="noreferrer">Trystero</a></span>
         </footer>
       </main>
+      <dialog id="qr-dialog" class="qr-dialog" aria-labelledby="qr-dialog-title">
+        <div class="qr-dialog-panel">
+          <header class="qr-dialog-header">
+            <div>
+              <p class="eyebrow">ROOM INVITE</p>
+              <h2 id="qr-dialog-title">Scan to join</h2>
+            </div>
+            <button id="qr-close-button" class="qr-close-button" type="button" aria-label="Close QR code dialog" title="Close">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+            </button>
+          </header>
+          <canvas id="qr-canvas" role="img" aria-label="QR code for the room invite URL"></canvas>
+          <p id="qr-room-code" class="qr-room-code"></p>
+          <p class="qr-dialog-hint">Scan this code with your phone camera to open the room.</p>
+        </div>
+      </dialog>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </div>
     <script type="module" src="/src/main.js"></script>
