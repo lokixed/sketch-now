@@ -199,7 +199,7 @@ async function joinRoom(rawRoomId) {
         setConnectionStatus('Connection issue', 'error');
         showToast(message);
       },
-      onDebug: (message) => console.debug('[Open Canvas]', message)
+      onDebug: (message) => console.debug('[Sketch Now]', message)
     });
 
     connection = nextConnection;
@@ -407,7 +407,7 @@ elements.downloadButton.addEventListener('click', async () => {
     const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = objectUrl;
-    link.download = `open-canvas-${currentRoomId}.png`;
+    link.download = `sketch-now-${currentRoomId}.png`;
     document.body.append(link);
     link.click();
     link.remove();

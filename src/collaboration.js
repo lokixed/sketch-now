@@ -96,7 +96,7 @@ function assertWebCryptoAvailable() {
 
   if (!isAvailable) {
     throw new Error(
-      'Web Crypto is unavailable. Open Open Canvas using HTTPS. ' +
+      'Web Crypto is unavailable. Open Sketch Now using HTTPS. ' +
       'Mobile devices cannot use Web Crypto through an HTTP LAN IP address.'
     );
   }

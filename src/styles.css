@@ -83,13 +83,16 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  color: #fff;
-  background: #252a34;
-  border-radius: 0;
+  width: 48px;
+  height: 48px;
+ overflow: hidden;
+ background: transparent;
 }
-.brand-mark svg { width: 29px; height: 29px; }
+.brand-mark img {
+ width: 46px;
+ height: 46px;
+ object-fit: contain;
+}
 .brand-copy { display: grid; gap: 2px; }
 .brand-copy strong { font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: -.35px; }
 .brand-copy small { color: #9298a2; font-size: 11px; font-weight: 500; }
@@ -214,7 +217,6 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
 :root[data-theme="dark"] .canvas-hint,
 :root[data-theme="dark"] .page-footer,
 :root[data-theme="dark"] .page-footer a { color: var(--muted); }
-:root[data-theme="dark"] .brand-mark { background: #edf1f7; color: #1b2029; }
 :root[data-theme="dark"] .room-input:focus { border-color: #6d96d9; box-shadow: 0 0 0 3px rgba(120,164,245,.12); }
 :root[data-theme="dark"] .avatar-stack i { border-color: var(--surface); }
 .intro-copy { margin: 8px 0 0; color: #858c98; font-size: 12px; }

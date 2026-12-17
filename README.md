@@ -1,4 +1,4 @@
-# Open Canvas
+# Sketch Now
 
 A minimal collaborative drawing canvas built with Vite, vanilla JavaScript, and [Trystero](https://trystero.dev/). People who open the same room link can draw on one shared canvas in real time.
 
