@@ -9,15 +9,16 @@ A minimal collaborative drawing canvas built with Vite, vanilla JavaScript, and 
 - Display a scannable QR code for the current room invite URL.
 - Pen color presets and a custom color picker.
 - Drawing controls share the canvas header with Eraser and Full screen. The pen-size button opens a vertical slider; fullscreen actions are in the **More** menu, and the default pen color follows the light or dark theme.
+- Live cursors: see where every other connected device is pointing, each in its own color. A finger or stylus leaves its dot at the last spot it touched.
 - Adjustable pen size.
 - Undo and redo your own strokes.
 - Keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo, E eraser, `[` and `]` brush size.
 - Clear the shared canvas for everyone in the room, and undo a clear.
 - Boards are saved in the browser (IndexedDB), so refreshing keeps your drawing and your ability to undo it. Saved boards expire after 30 days.
-- Every screen shows the same 4:3 board, and the default pen adapts to each viewer's light or dark theme.
+- Every screen shows the same 16:9 board, and the default pen adapts to each viewer's light or dark theme.
 - Download the current canvas as a PNG.
 - Late joiners request a snapshot from an existing peer and receive the current drawing.
-- Responsive canvas with mouse, pen, and touch input. Touch drawing is ignored while a stylus is in use, and an in-progress touch stroke is discarded if stylus input begins.
+- Responsive canvas with mouse, pen, and touch input. Once a stylus is detected, touch no longer draws until the page is reloaded, and an in-progress touch stroke is discarded. Large touch contacts are always ignored as palms.
 - No application server, user account, or database is required.
 
 ## Requirements

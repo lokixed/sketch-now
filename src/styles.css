@@ -50,7 +50,7 @@ body {
   background: var(--page);
 }
 
-body, .topbar, .canvas-tools, .canvas-card, .canvas-wrap, .room-input, .button, .participant-count {
+body, .topbar, .canvas-tools, .canvas-card, .canvas-wrap, .room-input, .button {
   transition: background-color .2s ease, border-color .2s ease, color .2s ease;
 }
 
@@ -61,8 +61,8 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 .app-shell { min-height: 100vh; }
 
 .topbar {
-  min-height: 78px;
-  padding: 14px clamp(18px, 4.6vw, 72px);
+  min-height: 58px;
+  padding: 8px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -83,14 +83,14 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
  overflow: hidden;
  background: transparent;
 }
 .brand-mark img {
- width: 46px;
- height: 46px;
+ width: 40px;
+ height: 40px;
  object-fit: contain;
 }
 .brand-copy { display: grid; gap: 2px; }
@@ -189,7 +189,7 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 }
 .button[hidden] { display: none; }
 .button:active:not(:disabled) { transform: translateY(1px); }
-.button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.button svg { flex: 0 0 auto; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .button-primary { color: #fff; background: #2e65ce; box-shadow: 0 2px 5px rgba(36,91,190,.16); }
 .button-primary:hover:not(:disabled) { background: #2859b8; }
 .button-secondary { color: var(--secondary-text); background: var(--surface); border-color: var(--line); }
@@ -201,18 +201,14 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 
 .main-content {
   margin: 0 auto;
-  padding: 39px clamp(18px, 4.6vw, 72px) 28px;
+  padding: 8px 16px 28px;
 }
 
-.intro-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin: 0 2px 25px; }
 .eyebrow { margin: 0 0 9px; color: #8e96a3; font-size: 9px; font-weight: 800; letter-spacing: 1.55px; }
-h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: clamp(23px, 3vw, 31px); line-height: 1.22; font-weight: 800; letter-spacing: -1.15px; }
-:root[data-theme="dark"] h1,
 :root[data-theme="dark"] .canvas-heading-left strong { color: var(--ink); }
 :root[data-theme="dark"] .brand-copy small,
 :root[data-theme="dark"] .connection-status,
 :root[data-theme="dark"] .eyebrow,
-:root[data-theme="dark"] .intro-copy,
 :root[data-theme="dark"] .tool-label,
 :root[data-theme="dark"] .tool-label output,
 :root[data-theme="dark"] .canvas-room-label,
@@ -220,13 +216,7 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
 :root[data-theme="dark"] .page-footer,
 :root[data-theme="dark"] .page-footer a { color: var(--muted); }
 :root[data-theme="dark"] .room-input:focus { border-color: #6d96d9; box-shadow: 0 0 0 3px rgba(120,164,245,.12); }
-:root[data-theme="dark"] .avatar-stack i { border-color: var(--surface); }
-.intro-copy { margin: 8px 0 0; color: #858c98; font-size: 12px; }
-.participant-count { display: inline-flex; align-items: center; gap: 9px; padding: 8px 12px; color: var(--secondary-text); background: var(--surface); border: 1px solid var(--line); border-radius: 0; font-size: 10px; font-weight: 700; white-space: nowrap; }
-.avatar-stack { display: flex; padding-left: 3px; }
-.avatar-stack i { width: 17px; height: 17px; margin-left: -4px; border: 2px solid white; border-radius: 0; background: #d8e2f4; }
-.avatar-stack i:nth-child(2) { background: #f0d9cb; }
-.avatar-stack i:nth-child(3) { background: #d5e9df; }
+.participant-count { color: var(--muted); font-size: 10px; font-weight: 700; white-space: nowrap; }
 
 .canvas-tools {
   display: flex;
@@ -279,7 +269,11 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
 .fullscreen-button[hidden] { display: none; }
 .fullscreen-button svg,
 .eraser-button svg { width: 15px; height: 15px; }
-.eraser-button { height: 32px; padding: 0 10px; }
+.eraser-button, .history-button { height: 32px; padding: 0 10px; }
+/* Outside full screen, Undo and Redo are already below the canvas. */
+.history-button { display: none; }
+.canvas-card:fullscreen .history-button { display: inline-flex; }
+.canvas-card:fullscreen .canvas-hint { display: none; }
 .eraser-button[aria-pressed="true"] { color: var(--accent); background: var(--secondary-hover); border-color: var(--accent); }
 .fullscreen-exit-icon { display: none; }
 .canvas-card:fullscreen {
@@ -290,7 +284,7 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
   border: 0;
   border-radius: 0;
 }
-.canvas-card:fullscreen .canvas-wrap { flex: 1; height: auto; min-height: 0; }
+.canvas-card:fullscreen .canvas-wrap { flex: 1; height: auto; min-height: 0; aspect-ratio: auto; }
 .canvas-size-control { position: relative; display: block; }
 .canvas-size-button { list-style: none; height: 32px; padding: 0 10px; }
 .canvas-size-button::-webkit-details-marker { display: none; }
@@ -346,9 +340,10 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
 .canvas-live-dot { width: 6px; height: 6px; background: #40aa7e; box-shadow: 0 0 0 3px rgba(64,170,126,.1); }
 .canvas-room-label { color: #a0a6b0; font-size: 10px; }
 .canvas-hint { color: #a0a6b0; font-size: 10px; }
-.canvas-wrap { position: relative; display: grid; place-items: center; height: clamp(420px, calc(100vh - 275px), 900px); background: var(--page); container-type: size; }
-/* Everyone gets the same 4:3 board, so drawings keep their shape on any screen. */
-#drawing-canvas { display: block; width: min(100cqw, 133.333cqh); height: min(75cqw, 100cqh); box-shadow: 0 0 0 1px var(--line); cursor: crosshair; touch-action: none; }
+.canvas-wrap { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--page); container-type: size; }
+/* Everyone gets the same 16:9 board, so drawings keep their shape on any screen. */
+#drawing-canvas, .remote-cursors { grid-area: 1 / 1; width: min(100cqw, 177.778cqh); height: min(56.25cqw, 100cqh); }
+#drawing-canvas { display: block; box-shadow: 0 0 0 1px var(--line); cursor: crosshair; touch-action: none; }
 #drawing-canvas[data-drawing="true"] { cursor: crosshair; }
 .brush-cursor {
   position: absolute;
@@ -359,6 +354,8 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
   pointer-events: none;
 }
 .brush-cursor[hidden] { display: none; }
+.remote-cursors { position: relative; overflow: hidden; pointer-events: none; }
+.remote-cursor { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--cursor-color); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(32,36,44,.35); transition: left 60ms linear, top 60ms linear; }
 
 .actions-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 1px 0; }
 .actions-left { display: flex; align-items: center; gap: 8px; }
@@ -392,11 +389,15 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
   .topbar { align-items: flex-start; flex-direction: column; gap: 13px; padding-top: 13px; padding-bottom: 13px; }
   .room-bar { width: 100%; flex-wrap: wrap; }
   .connection-status { min-width: 0; margin-right: auto; }
-  .main-content { padding-top: 30px; }
+  .canvas-hint, .canvas-room-label, .canvas-tools .tool-label { display: none; }
+  .canvas-heading { padding-top: 8px; padding-bottom: 8px; }
+  .canvas-heading-left strong { white-space: nowrap; }
+  .canvas-card:fullscreen .canvas-heading { justify-content: center; }
+  .canvas-card:fullscreen .canvas-heading-left { display: none; }
 }
 
 @media (max-width: 620px) {
-  .wide-only, .brand-copy small, .canvas-hint, .intro-copy, .participant-count, .toolbar-divider, .tool-label, .canvas-room-label { display: none; }
+  .wide-only, .brand-copy small, .canvas-hint, .participant-count, .toolbar-divider, .tool-label, .canvas-room-label { display: none; }
   body { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 
   .topbar { position: relative; gap: 8px; padding: 8px 12px; }
@@ -413,10 +414,7 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
   .qr-button span { display: none; }
 
   .main-content { padding: 8px 12px 20px; }
-  .intro-row { margin: 0; }
-  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
   .canvas-heading { min-height: 30px; padding: 0 10px; }
-  .canvas-wrap { height: auto; aspect-ratio: 4 / 3; }
 
   /* Drawing tools stay within thumb reach at the bottom of the screen. */
   .canvas-heading-actions {
@@ -429,7 +427,7 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
-  .canvas-action-buttons, .canvas-card:fullscreen .canvas-action-buttons { width: 100%; justify-content: center; gap: 6px 8px; }
+  .canvas-action-buttons, .canvas-card:fullscreen .canvas-action-buttons { width: 100%; justify-content: center; gap: 6px; }
   .canvas-tools { display: contents; }
   .canvas-tools .color-group { flex: 1 0 100%; justify-content: center; }
   .color-controls, .swatches { gap: 0; }
@@ -441,11 +439,11 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
   .swatch.is-selected::after { inset: 5px 2px; }
   .custom-color { background-origin: content-box; }
   .custom-color::before { inset: 11px 8px; }
-  .canvas-action-buttons .button { height: 40px; }
+  .canvas-action-buttons > .button, .canvas-action-buttons summary { flex-direction: column; gap: 3px; width: 100%; height: 44px; padding: 0 2px; font-size: 10px; }
+  .canvas-action-buttons > *, .canvas-size-control { flex: 1 1 0; min-width: 0; }
   .canvas-size-panel { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; }
   .fullscreen-menu-panel { top: auto; bottom: calc(100% + 8px); }
   .canvas-card:fullscreen { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
-  .canvas-card:fullscreen .canvas-wrap { aspect-ratio: auto; }
 
   .actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; }
   .actions-left { display: contents; }
@@ -459,4 +457,58 @@ h1 { margin: 0; color: #222732; font-family: Manrope, sans-serif; font-size: cla
   /* Leave room for the connection status and Retry. */
   .brand-copy { display: none; }
   .connection-status { max-width: calc(100% - 120px); }
+}
+
+/* Phones held sideways: the tools sit beside the board, which gets the full height. */
+@media (min-width: 621px) and (max-height: 500px) {
+  .wide-only, .brand-copy, .canvas-heading-left, .canvas-hint, .canvas-tools .tool-label, .toolbar-divider, .qr-button span { display: none; }
+  .topbar { flex-direction: row; align-items: center; gap: 10px; min-height: 0; padding: 6px 12px; }
+  .brand-mark { width: 34px; height: 34px; }
+  .brand-mark img { width: 32px; height: 32px; }
+  .room-bar { flex: 1; flex-wrap: nowrap; gap: 6px; }
+  .connection-status { min-width: 0; margin-right: auto; }
+  #connection-label { overflow: hidden; text-overflow: ellipsis; }
+  .room-input { flex: 0 1 150px; width: auto; min-width: 90px; }
+  .room-bar .button { flex: 0 0 auto; padding: 0 10px; }
+  .main-content { padding: 6px 12px 16px; }
+
+  /* Colors on the left, board in the middle, tools on the right. The wrappers
+     dissolve so that every control is placed directly on the card's grid. */
+  .canvas-card, .canvas-card:fullscreen {
+    --board-height: calc(100dvh - 65px);
+    --tools-width: 256px;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(88px, 1fr) min(var(--board-height) * 16 / 9, 100vw - var(--tools-width)) minmax(58px, .5fr) minmax(58px, .5fr);
+    grid-template-rows: 1fr repeat(3, 52px) 1fr;
+    gap: 8px 6px;
+    padding-right: 6px;
+  }
+  .canvas-card:fullscreen { --board-height: 100dvh; --tools-width: 230px; }
+  .canvas-heading, .canvas-heading-actions, .canvas-action-buttons, .canvas-tools, .swatches { display: contents; }
+  .canvas-wrap, .canvas-card:fullscreen .canvas-wrap { grid-area: 1 / 2 / -1 / 3; height: var(--board-height); min-height: 0; aspect-ratio: auto; }
+
+  .canvas-tools .color-group { grid-area: 1 / 1 / -1 / 2; justify-content: center; }
+  .color-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0; width: 100%; max-width: 116px; }
+  .swatch, .custom-color { width: auto; height: 48px; padding: 9px 6px; background-clip: content-box; box-shadow: none; }
+  .swatch { background: none; }
+  .swatch::before { content: ''; position: absolute; inset: 9px 6px; background: var(--swatch); box-shadow: inset 0 0 0 1px var(--line); }
+  .swatch.is-selected::after { inset: 5px 2px; }
+  .custom-color { background-origin: content-box; }
+  .custom-color::before { inset: 11px 8px; }
+
+  #fullscreen-undo-button { grid-area: 2 / 3; }
+  #fullscreen-redo-button { grid-area: 2 / 4; }
+  .canvas-size-control { grid-area: 3 / 3; }
+  #eraser-button { grid-area: 3 / 4; }
+  #fullscreen-button { grid-area: 4 / 3 / 5 / 5; }
+  .canvas-card:fullscreen #fullscreen-button { grid-area: 4 / 3; }
+  .fullscreen-more { grid-area: 4 / 4; }
+  .canvas-action-buttons > .button, .canvas-action-buttons summary { display: inline-flex; flex-direction: column; gap: 4px; width: 100%; height: 52px; padding: 0 2px; }
+  #fullscreen-button[hidden] { display: none; }
+
+  /* Menus open toward the board. */
+  .canvas-size-panel, .fullscreen-menu-panel { top: 50%; right: calc(100% + 8px); transform: translateY(-50%); }
+  .fullscreen-menu-panel .button { height: 40px; }
+  .toast { bottom: 12px; }
 }

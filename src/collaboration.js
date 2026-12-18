@@ -6,6 +6,10 @@ import { loadBoard, saveBoard } from './storage.js';
 // value; use a different one for an unrelated deployment.
 const APP_ID = 'sketch-now.web.app/v2';
 
+// Points are relative to the board's shape, so builds with another shape must
+// not share a room. Change this along with the shape.
+const ROOM_SUFFIX = '@16:9';
+
 const SAVE_DELAY_MS = 100;
 const SAVE_DELAY_WHILE_DRAWING_MS = 1000;
 
@@ -40,7 +44,7 @@ export async function connectToRoom(roomId, callbacks = {}) {
 
   // The default identity is stored in this browser, so a returning user still
   // owns (and can undo) the strokes they drew before refreshing.
-  const room = joinRoom({ appId: APP_ID }, roomId);
+  const room = joinRoom({ appId: APP_ID }, roomId + ROOM_SUFFIX);
 
   let self;
   try {
@@ -51,10 +55,12 @@ export async function connectToRoom(roomId, callbacks = {}) {
   }
   const userId = self.userId;
   const canvasEvents = room.makeAction('canvas-event');
+  const cursorAction = room.makeAction('cursor');
   const snapshotAction = room.makeAction('canvas-snapshot', { kind: 'request' });
 
   let disposed = false;
   let redoStack = [];
+  let ownCursor = null;
   let saveTimer = null;
   let saveDueAt = Infinity;
 
@@ -125,6 +131,19 @@ export async function connectToRoom(roomId, callbacks = {}) {
     }
   });
 
+  function sendCursor(point, options) {
+    cursorAction.send({ point }, options).catch((error) => {
+      callbacks.onDebug?.(`Could not send cursor: ${error?.message}`);
+    });
+  }
+
+  // Cursors belong to a connection, not a user: one person may use two devices.
+  cursorAction.onMessage((message, { peerId }) => {
+    if (disposed) return;
+    const point = message?.point ?? null;
+    if (point === null || isValidPoint(point)) callbacks.onCursor?.(peerId, point);
+  });
+
   snapshotAction.onRequest(() => board.snapshot());
 
   async function requestPeerSnapshot(peerId) {
@@ -142,12 +161,16 @@ export async function connectToRoom(roomId, callbacks = {}) {
     }
   }
 
-  room.onPeerJoin((peerId) => {
+  room.onPeerJoin(({ peerId }) => {
     if (disposed) return;
     notifyPresence();
     requestPeerSnapshot(peerId);
+    if (ownCursor) sendCursor(ownCursor, { target: peerId });
   }, { replay: true });
-  room.onPeerLeave(() => notifyPresence());
+  room.onPeerLeave(({ peerId }) => {
+    if (!disposed) callbacks.onCursor?.(peerId, null);
+    notifyPresence();
+  });
   room.onUserJoin(() => notifyPresence());
   room.onUserLeave(() => notifyPresence());
   room.onError((error) => {
@@ -164,6 +187,13 @@ export async function connectToRoom(roomId, callbacks = {}) {
     getPresence,
     getStrokes: () => board.visible(),
     getState,
+
+    // Shows this device's cursor to everyone else; null hides it.
+    sendCursor(point) {
+      if (disposed) return;
+      ownCursor = point;
+      sendCursor(point);
+    },
 
     // Returns the new stroke's id, or null when the board is full.
     beginStroke({ color, size, point, tool = 'pen' }) {

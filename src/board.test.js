@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBoard } from './board.js';
+import { widenBoard } from './storage.js';
 
 const stroke = (user, name, seq, extra = {}) => ({
   id: `${user}:${name}`, userId: user, seq, color: 'ink', tool: 'pen', size: 0.01, points: [[0.1, 0.2]], complete: true, ...extra
@@ -66,6 +67,14 @@ test('deleted strokes never return, and old clears become permanent', () => {
   while (board.undoClear()) undone += 1;
   assert.equal(undone, 3);
   assert.deepEqual(ids(board), ['a:s2', 'a:s3', 'a:s4']);
+});
+
+test('4:3 boards keep their proportions on the 16:9 board', () => {
+  const square = stroke('a', '1', 1, { points: [[0, 0], [0.3, 0.4], [1, 1]] });
+  const [{ points }] = widenBoard({ strokes: [square], deleted: [], clears: [] }).strokes;
+  assert.ok(Math.abs((points[1][0] - points[0][0]) * (16 / 9) - 0.3 * (4 / 3)) < 1e-9);
+  assert.deepEqual([points[0][0], points[2][0]], [0.125, 0.875]);
+  assert.deepEqual(points.map((point) => point[1]), [0, 0.4, 1]);
 });
 
 test('invalid input is rejected', () => {

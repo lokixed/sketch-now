@@ -27,6 +27,7 @@ const elements = {
   redoButton: document.querySelector('#redo-button'),
   fullscreenRedoButton: document.querySelector('#fullscreen-redo-button'),
   brushCursor: document.querySelector('#brush-cursor'),
+  remoteCursors: document.querySelector('#remote-cursors'),
   menus: Array.from(document.querySelectorAll('details')),
   downloadButton: document.querySelector('#download-button'),
   fullscreenDownloadButton: document.querySelector('#fullscreen-download-button'),
@@ -54,16 +55,24 @@ let selectedColor = 'ink';
 let drawingStrokeId = null;
 let drawingPointerId = null;
 let drawingPointerType = null;
-const activePenPointers = new Set();
+// Once a stylus is seen, touch stops drawing until the page is reloaded.
+let stylusSeen = false;
+let touchBlockedNoticeShown = false;
 let queuedPoints = [];
 let frameRequest = 0;
 let toastTimer = null;
 let joining = false;
 let eraserSelected = false;
 let hoverPoint = null;
+let pendingCursor;
+let cursorTimer = null;
+const remoteCursors = new Map();
 
 // Peers reject larger batches of points.
 const MAX_POINTS_PER_MESSAGE = 200;
+// Contacts wider than this (CSS pixels) are treated as a palm, not a fingertip.
+const PALM_CONTACT_SIZE = 50;
+const CURSOR_INTERVAL_MS = 50;
 
 function getInitialTheme() {
   const savedTheme = localStorage.getItem('open-canvas-theme');
@@ -176,6 +185,32 @@ function updateSelectedColor(color) {
   }
 }
 
+function showRemoteCursor(peerId, point) {
+  let cursor = remoteCursors.get(peerId);
+  if (!point) {
+    cursor?.remove();
+    remoteCursors.delete(peerId);
+    return;
+  }
+  if (!cursor) {
+    cursor = document.createElement('div');
+    cursor.className = 'remote-cursor';
+    // Derived from the peer ID, so a device has the same color on every screen.
+    let hash = 0;
+    for (const character of peerId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+    cursor.style.setProperty('--cursor-color', `hsl(${hash % 360} 75% 48%)`);
+    remoteCursors.set(peerId, cursor);
+    elements.remoteCursors.append(cursor);
+  }
+  cursor.style.left = `${point[0] * 100}%`;
+  cursor.style.top = `${point[1] * 100}%`;
+}
+
+function clearRemoteCursors() {
+  remoteCursors.clear();
+  elements.remoteCursors.replaceChildren();
+}
+
 async function joinRoom(rawRoomId, { reconnect = false } = {}) {
   const roomId = normalizeRoomId(rawRoomId) || generateRoomId();
   if (joining) return;
@@ -189,6 +224,7 @@ async function joinRoom(rawRoomId, { reconnect = false } = {}) {
   setConnectionStatus('Connecting to room…', 'waiting');
   elements.canvasRoomLabel.textContent = `/${roomId}`;
 
+  clearRemoteCursors();
   const previousConnection = connection;
   connection = null;
   drawingStrokeId = null;
@@ -219,8 +255,9 @@ async function joinRoom(rawRoomId, { reconnect = false } = {}) {
       },
       onRemoteClear: (undone) => showToast(undone
         ? 'Someone brought the cleared canvas back.'
-        : 'Someone cleared the canvas. Choose “Undo clear” to bring it back.'),
+        : 'Someone cleared the canvas. Choose “Restore” to bring it back.'),
       onPresence: updatePresence,
+      onCursor: showRemoteCursor,
       onError: (message) => {
         setConnectionStatus('Connection issue', 'error');
         showToast(message);
@@ -264,6 +301,44 @@ function finishCurrentStroke() {
   queuedPoints = [];
 }
 
+// Sends at most one position per interval, always ending on the latest one.
+function shareCursor(point) {
+  pendingCursor = point;
+  if (cursorTimer === null) flushCursor();
+}
+
+function flushCursor() {
+  cursorTimer = null;
+  if (pendingCursor === undefined) return;
+  connection?.sendCursor(pendingCursor);
+  pendingCursor = undefined;
+  cursorTimer = window.setTimeout(flushCursor, CURSOR_INTERVAL_MS);
+}
+
+function cancelCurrentStroke() {
+  if (!drawingStrokeId) return;
+  if (drawingPointerType === 'touch') shareCursor(null);
+  if (frameRequest) cancelAnimationFrame(frameRequest);
+  frameRequest = 0;
+  connection?.cancelStroke(drawingStrokeId);
+  drawingStrokeId = null;
+  drawingPointerId = null;
+  drawingPointerType = null;
+  queuedPoints = [];
+  delete elements.canvas.dataset.drawing;
+}
+
+function isPalm(event) {
+  return event.pointerType === 'touch' && Math.max(event.width, event.height) > PALM_CONTACT_SIZE;
+}
+
+// Runs on hover too, so a palm that lands just before the stylus is ignored.
+function noteStylus(event) {
+  if (event.pointerType !== 'pen') return;
+  stylusSeen = true;
+  if (drawingPointerType === 'touch') cancelCurrentStroke();
+}
+
 // Outlines the area the pen or eraser will cover. Touch has no hover to show.
 function updateBrushCursor() {
   elements.brushCursor.hidden = !hoverPoint;
@@ -280,33 +355,34 @@ function updateBrushCursor() {
 function trackBrushCursor(event) {
   hoverPoint = event.pointerType === 'touch' ? null : { x: event.clientX, y: event.clientY };
   updateBrushCursor();
+  // Touch is shared only while it draws, so a resting palm never shows.
+  if (event.pointerType !== 'touch') shareCursor(renderer.getNormalizedPoint(event));
 }
 
+elements.canvas.addEventListener('pointerenter', noteStylus);
 elements.canvas.addEventListener('pointerenter', trackBrushCursor);
 elements.canvas.addEventListener('pointermove', trackBrushCursor);
-elements.canvas.addEventListener('pointerleave', () => {
+elements.canvas.addEventListener('pointerleave', (event) => {
   hoverPoint = null;
   updateBrushCursor();
+  // A finger or pen leaves whenever it lifts, so its dot stays where it was.
+  if (event.pointerType === 'mouse') shareCursor(null);
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) shareCursor(null);
 });
 
 elements.canvas.addEventListener('pointerdown', (event) => {
-  if (event.pointerType === 'pen') {
-    activePenPointers.add(event.pointerId);
-    if (drawingPointerType === 'touch' && drawingStrokeId) {
-      connection?.cancelStroke(drawingStrokeId);
-      drawingStrokeId = null;
-      drawingPointerId = null;
-      drawingPointerType = null;
-      queuedPoints = [];
-      if (frameRequest) cancelAnimationFrame(frameRequest);
-      frameRequest = 0;
-      delete elements.canvas.dataset.drawing;
-    }
+  noteStylus(event);
+  if (isPalm(event)) return;
+  if (event.pointerType === 'touch' && stylusSeen) {
+    if (!touchBlockedNoticeShown) showToast('Stylus in use, so touch won’t draw. Reload to draw with a finger.');
+    touchBlockedNoticeShown = true;
+    return;
   }
 
   if (!connection && !joining) showToast('Not connected to the room. Choose Retry to start drawing.');
   if (!connection || joining || drawingStrokeId) return;
-  if (event.pointerType === 'touch' && activePenPointers.size > 0) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
 
   event.preventDefault();
@@ -324,12 +400,19 @@ elements.canvas.addEventListener('pointerdown', (event) => {
   elements.canvas.setPointerCapture(event.pointerId);
   drawingPointerId = event.pointerId;
   drawingPointerType = event.pointerType;
+  shareCursor(renderer.getNormalizedPoint(event));
   elements.canvas.dataset.drawing = 'true';
 });
 
 elements.canvas.addEventListener('pointermove', (event) => {
   if (!drawingStrokeId || !connection || event.pointerId !== drawingPointerId) return;
   event.preventDefault();
+  // A palm often lands small and spreads, so recheck its size as it moves.
+  if (isPalm(event)) {
+    cancelCurrentStroke();
+    return;
+  }
+  if (event.pointerType === 'touch') shareCursor(renderer.getNormalizedPoint(event));
   // The browser merges fast movement into one event; use every position in it.
   const moves = event.getCoalescedEvents?.() ?? [];
   for (const move of moves.length ? moves : [event]) queuedPoints.push(renderer.getNormalizedPoint(move));
@@ -338,7 +421,6 @@ elements.canvas.addEventListener('pointermove', (event) => {
 
 for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   elements.canvas.addEventListener(eventName, (event) => {
-    if (event.pointerType === 'pen') activePenPointers.delete(event.pointerId);
     if (event.pointerId !== drawingPointerId) return;
     finishCurrentStroke();
     drawingPointerId = null;
@@ -385,7 +467,7 @@ elements.eraserButton.addEventListener('click', () => {
 function updateFullscreenButton() {
   const isFullscreen = document.fullscreenElement === elements.canvasCard;
   const label = isFullscreen ? 'Exit full screen' : 'Expand canvas to full screen';
-  elements.fullscreenButton.querySelector('span').textContent = isFullscreen ? 'Exit full screen' : 'Full screen';
+  elements.fullscreenButton.querySelector('span').textContent = isFullscreen ? 'Exit' : 'Full screen';
   elements.fullscreenButton.setAttribute('aria-label', label);
   elements.fullscreenButton.title = label;
 }
@@ -509,7 +591,7 @@ elements.clearButton.addEventListener('click', () => {
   const approved = window.confirm('Clear the shared canvas for everyone in this room?');
   if (!approved) return;
   finishCurrentStroke();
-  if (connection.clearAll()) showToast('Canvas cleared. Choose “Undo clear” to bring it back.');
+  if (connection.clearAll()) showToast('Canvas cleared. Choose “Restore” to bring it back.');
   else showToast('The canvas is already empty.');
 });
 
