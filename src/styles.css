@@ -169,7 +169,12 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 .qr-close-button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; color: var(--secondary-text); background: var(--surface); border: 1px solid var(--line); border-radius: 0; }
 .qr-close-button:hover { background: var(--secondary-hover); }
 .qr-close-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-#qr-canvas { display: block; width: 256px; max-width: 100%; height: auto; background: #fff; border-radius: 0; }
+.stylus-status { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: 13px; font-weight: 700; }
+.stylus-status::before { content: ''; width: 7px; height: 7px; background: #d4a34d; }
+.stylus-status[data-state="connected"]::before { background: var(--green); }
+.stylus-button[data-connected="true"] { color: var(--green); border-color: var(--green); }
+.qr-dialog-hint.stylus-warning { margin: 0; color: var(--red); }
+.qr-canvas { display: block; width: 256px; max-width: 100%; height: auto; background: #fff; border-radius: 0; }
 .qr-room-code { margin: 0; color: var(--ink); font-size: 14px; font-weight: 700; letter-spacing: .08em; }
 .qr-dialog-hint { max-width: 240px; margin: -4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; text-align: center; }
 
@@ -411,7 +416,7 @@ button:disabled { cursor: not-allowed; opacity: .46; }
   .room-input { flex: 1 1 0; width: auto; min-width: 0; }
   .room-bar .button { flex: 0 0 auto; padding: 0 10px; }
   .room-bar .retry-button { height: 36px; }
-  .qr-button span { display: none; }
+  .qr-button span, .stylus-button { display: none; }
 
   .main-content { padding: 8px 12px 20px; }
   .canvas-heading { min-height: 30px; padding: 0 10px; }
@@ -461,7 +466,7 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 
 /* Phones held sideways: the tools sit beside the board, which gets the full height. */
 @media (min-width: 621px) and (max-height: 500px) {
-  .wide-only, .brand-copy, .canvas-heading-left, .canvas-hint, .canvas-tools .tool-label, .toolbar-divider, .qr-button span { display: none; }
+  .wide-only, .brand-copy, .canvas-heading-left, .canvas-hint, .canvas-tools .tool-label, .toolbar-divider, .qr-button span, .stylus-button { display: none; }
   .topbar { flex-direction: row; align-items: center; gap: 10px; min-height: 0; padding: 6px 12px; }
   .brand-mark { width: 34px; height: 34px; }
   .brand-mark img { width: 32px; height: 32px; }

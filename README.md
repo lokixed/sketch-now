@@ -11,6 +11,7 @@ A minimal collaborative drawing canvas built with Vite, vanilla JavaScript, and 
 - Drawing controls share the canvas header with Eraser and Full screen. The pen-size button opens a vertical slider; fullscreen actions are in the **More** menu, and the default pen color follows the light or dark theme.
 - Live cursors: see where every other connected device is pointing, each in its own color. A finger or stylus leaves its dot at the last spot it touched.
 - Adjustable pen size.
+- Use a phone as a stylus pad: choose **Stylus** on the computer and scan the code. The phone shows a blank pad, and what you draw on it appears on the computer with the computer's color, size and tool. Colors, pen size, undo, redo, eraser, download, restore and clear are on the phone too, and stay in sync with the computer.
 - Undo and redo your own strokes.
 - Keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo, E eraser, `[` and `]` brush size.
 - Clear the shared canvas for everyone in the room, and undo a clear.
@@ -96,6 +97,7 @@ Every participant must run a build that uses the same `APP_ID`. Different applic
 - Each pointer stroke is streamed as small messages through a Trystero action channel. The local drawing is rendered immediately; other participants receive the stroke as it is drawn.
 - When a peer joins, the app requests a snapshot from that peer so late joiners can see strokes that were drawn earlier.
 - A clear is a shared record of the strokes it hides, so a stale copy cannot bring them back and strokes it never saw are kept. Anyone in the room can undo the three most recent clears.
+- A stylus pad phone connects to the computer through a separate room named by a random secret in the QR code. The phone sends only pointer positions and never joins the drawing room. Refreshing the computer ends the link, so scan a new code afterwards.
 - Undo sends a delete event for the current user's latest stroke. Clear is room-wide and affects everyone.
 
 ## Notes and limitations
@@ -111,16 +113,23 @@ Every participant must run a build that uses the same `APP_ID`. Different applic
 ```text
 open-canvas/
 ├── index.html
+├── pad.html
 ├── package.json
 ├── README.md
+├── vite.config.js
 └── src/
     ├── board.js
     ├── board.test.js
     ├── canvas.js
     ├── collaboration.js
     ├── main.js
+    ├── pad.css
+    ├── pad.js
+    ├── pointer.js
     ├── storage.js
-    └── styles.css
+    ├── styles.css
+    ├── stylus-link.js
+    └── stylus-link.test.js
 ```
 
 ## Useful Bun commands

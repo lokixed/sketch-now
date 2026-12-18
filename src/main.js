@@ -2,6 +2,8 @@ import './styles.css';
 import QRCode from 'qrcode';
 import { createCanvasRenderer } from './canvas.js';
 import { connectToRoom } from './collaboration.js';
+import { PALM_CONTACT_SIZE } from './pointer.js';
+import { createPadSecret, hostStylusPad } from './stylus-link.js';
 
 const elements = {
   canvas: document.querySelector('#drawing-canvas'),
@@ -11,6 +13,13 @@ const elements = {
   qrCanvas: document.querySelector('#qr-canvas'),
   qrRoomCode: document.querySelector('#qr-room-code'),
   qrCloseButton: document.querySelector('#qr-close-button'),
+  stylusButton: document.querySelector('#stylus-button'),
+  stylusDialog: document.querySelector('#stylus-dialog'),
+  stylusQrCanvas: document.querySelector('#stylus-qr-canvas'),
+  stylusStatus: document.querySelector('#stylus-status'),
+  stylusLocalWarning: document.querySelector('#stylus-local-warning'),
+  stylusDisconnectButton: document.querySelector('#stylus-disconnect-button'),
+  stylusCloseButton: document.querySelector('#stylus-close-button'),
   joinButton: document.querySelector('#join-button'),
   copyButton: document.querySelector('#copy-button'),
   connectionStatus: document.querySelector('#connection-status'),
@@ -66,12 +75,14 @@ let eraserSelected = false;
 let hoverPoint = null;
 let pendingCursor;
 let cursorTimer = null;
+let stylusPad = null;
+let stylusPadSecret = '';
+let stylusPadCount = 0;
+let padStateQueued = false;
 const remoteCursors = new Map();
 
 // Peers reject larger batches of points.
 const MAX_POINTS_PER_MESSAGE = 200;
-// Contacts wider than this (CSS pixels) are treated as a palm, not a fingertip.
-const PALM_CONTACT_SIZE = 50;
 const CURSOR_INTERVAL_MS = 50;
 
 function getInitialTheme() {
@@ -175,6 +186,7 @@ function updateCanvas(strokes = [], { canUndoClear = false, canRedo = false } = 
   elements.fullscreenRedoButton.disabled = !canRedo;
   elements.undoClearButton.hidden = !canUndoClear;
   elements.fullscreenUndoClearButton.hidden = !canUndoClear;
+  sharePadState();
 }
 
 function updateSelectedColor(color) {
@@ -183,6 +195,7 @@ function updateSelectedColor(color) {
   for (const swatch of elements.swatches) {
     swatch.classList.toggle('is-selected', swatch.dataset.color === selectedColor);
   }
+  sharePadState();
 }
 
 function showRemoteCursor(peerId, point) {
@@ -349,11 +362,12 @@ function updateBrushCursor() {
   elements.brushCursor.style.width = `${diameter}px`;
   elements.brushCursor.style.height = `${diameter}px`;
   elements.brushCursor.style.translate =
-    `${hoverPoint.x - wrapRect.left - diameter / 2}px ${hoverPoint.y - wrapRect.top - diameter / 2}px`;
+    `${rect.left - wrapRect.left + hoverPoint[0] * rect.width - diameter / 2}px ` +
+    `${rect.top - wrapRect.top + hoverPoint[1] * rect.height - diameter / 2}px`;
 }
 
 function trackBrushCursor(event) {
-  hoverPoint = event.pointerType === 'touch' ? null : { x: event.clientX, y: event.clientY };
+  hoverPoint = event.pointerType === 'touch' ? null : renderer.getNormalizedPoint(event);
   updateBrushCursor();
   // Touch is shared only while it draws, so a resting palm never shows.
   if (event.pointerType !== 'touch') shareCursor(renderer.getNormalizedPoint(event));
@@ -372,6 +386,40 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) shareCursor(null);
 });
 
+function startStroke(point, pointerId, pointerType) {
+  if (!connection && !joining) showToast('Not connected to the room. Choose Retry to start drawing.');
+  if (!connection || joining || drawingStrokeId) return false;
+
+  const size = Number(elements.sizeInputs[0].value);
+  drawingStrokeId = connection.beginStroke({
+    color: selectedColor,
+    tool: eraserSelected ? 'eraser' : 'pen',
+    size: renderer.getNormalizedBrushSize(size),
+    point
+  });
+  if (!drawingStrokeId) {
+    showToast('This canvas is full. Clear it to keep drawing.');
+    return false;
+  }
+  drawingPointerId = pointerId;
+  drawingPointerType = pointerType;
+  shareCursor(point);
+  elements.canvas.dataset.drawing = 'true';
+  return true;
+}
+
+function queuePoints(points) {
+  queuedPoints.push(...points);
+  if (!frameRequest) frameRequest = requestAnimationFrame(flushQueuedPoints);
+}
+
+function endPointer() {
+  finishCurrentStroke();
+  drawingPointerId = null;
+  drawingPointerType = null;
+  delete elements.canvas.dataset.drawing;
+}
+
 elements.canvas.addEventListener('pointerdown', (event) => {
   noteStylus(event);
   if (isPalm(event)) return;
@@ -381,27 +429,12 @@ elements.canvas.addEventListener('pointerdown', (event) => {
     return;
   }
 
-  if (!connection && !joining) showToast('Not connected to the room. Choose Retry to start drawing.');
-  if (!connection || joining || drawingStrokeId) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
 
   event.preventDefault();
-  const size = Number(elements.sizeInputs[0].value);
-  drawingStrokeId = connection.beginStroke({
-    color: selectedColor,
-    tool: eraserSelected ? 'eraser' : 'pen',
-    size: renderer.getNormalizedBrushSize(size),
-    point: renderer.getNormalizedPoint(event)
-  });
-  if (!drawingStrokeId) {
-    showToast('This canvas is full. Clear it to keep drawing.');
-    return;
+  if (startStroke(renderer.getNormalizedPoint(event), event.pointerId, event.pointerType)) {
+    elements.canvas.setPointerCapture(event.pointerId);
   }
-  elements.canvas.setPointerCapture(event.pointerId);
-  drawingPointerId = event.pointerId;
-  drawingPointerType = event.pointerType;
-  shareCursor(renderer.getNormalizedPoint(event));
-  elements.canvas.dataset.drawing = 'true';
 });
 
 elements.canvas.addEventListener('pointermove', (event) => {
@@ -415,18 +448,98 @@ elements.canvas.addEventListener('pointermove', (event) => {
   if (event.pointerType === 'touch') shareCursor(renderer.getNormalizedPoint(event));
   // The browser merges fast movement into one event; use every position in it.
   const moves = event.getCoalescedEvents?.() ?? [];
-  for (const move of moves.length ? moves : [event]) queuedPoints.push(renderer.getNormalizedPoint(move));
-  if (!frameRequest) frameRequest = requestAnimationFrame(flushQueuedPoints);
+  queuePoints((moves.length ? moves : [event]).map(renderer.getNormalizedPoint));
 });
 
 for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   elements.canvas.addEventListener(eventName, (event) => {
-    if (event.pointerId !== drawingPointerId) return;
-    finishCurrentStroke();
-    drawingPointerId = null;
-    drawingPointerType = null;
-    delete elements.canvas.dataset.drawing;
+    if (event.pointerId === drawingPointerId) endPointer();
   });
+}
+
+// Input from a phone used as a stylus pad. It draws with this computer's
+// selected color, size and tool, as if the pen were on the canvas itself.
+function handlePadInput(peerId, { type, point, points }) {
+  const pointerId = `pad:${peerId}`;
+  const isDrawing = drawingStrokeId !== null && drawingPointerId === pointerId;
+  const position = point ?? points?.at(-1);
+  // While someone draws with another pointer, the pad must not move the outline.
+  if (position && (isDrawing || !drawingStrokeId)) {
+    hoverPoint = position;
+    updateBrushCursor();
+    shareCursor(position);
+  }
+
+  if (type === 'down') startStroke(point, pointerId, 'pad');
+  else if (!isDrawing) return;
+  else if (type === 'move') queuePoints(points);
+  else if (type === 'up') endPointer();
+  else if (type === 'cancel') cancelCurrentStroke();
+}
+
+// Sends the pad what its toolbar should show, once per batch of changes.
+function sharePadState() {
+  if (!stylusPad || padStateQueued) return;
+  padStateQueued = true;
+  queueMicrotask(() => {
+    padStateQueued = false;
+    stylusPad?.setState({
+      color: selectedColor,
+      ink: themeColors.ink,
+      paper: themeColors.paper,
+      size: Number(elements.sizeInputs[0].value),
+      eraser: eraserSelected,
+      canUndo: !elements.undoButton.disabled,
+      canRedo: !elements.redoButton.disabled,
+      canRestore: !elements.undoClearButton.hidden,
+      fullscreen: document.fullscreenElement === elements.canvasCard
+    });
+  });
+}
+
+function handlePadCommand({ name, value }) {
+  if (name === 'color') {
+    updateSelectedColor(value);
+    setEraser(false);
+  } else if (name === 'size') setBrushSize(value);
+  else if (name === 'eraser') setEraser(value);
+  else if (name === 'undo') elements.undoButton.click();
+  else if (name === 'redo') elements.redoButton.click();
+  else if (name === 'download') elements.downloadButton.click();
+  else if (name === 'restore') elements.undoClearButton.click();
+  // The phone has already asked for confirmation.
+  else if (name === 'clear') clearCanvas();
+  else if (name === 'exit-fullscreen' && document.fullscreenElement) document.exitFullscreen().catch(console.error);
+}
+
+function handlePadLeave(peerId) {
+  if (drawingPointerId === `pad:${peerId}`) endPointer();
+  hoverPoint = null;
+  updateBrushCursor();
+  shareCursor(null);
+}
+
+function updateStylusPads(count) {
+  if (count > stylusPadCount) {
+    elements.stylusDialog.close();
+    showToast('Phone connected. Draw on it with your stylus.');
+  } else if (count < stylusPadCount && stylusPad) {
+    showToast('The stylus phone disconnected.');
+  }
+  stylusPadCount = count;
+  const connected = count > 0;
+  elements.stylusButton.dataset.connected = String(connected);
+  elements.stylusButton.setAttribute('aria-label', connected ? 'Stylus phone connected. Show options' : 'Connect a phone as a stylus pad');
+  elements.stylusStatus.textContent = connected ? 'Phone connected' : 'Waiting for your phone…';
+  elements.stylusStatus.dataset.state = connected ? 'connected' : 'waiting';
+  elements.stylusDisconnectButton.hidden = !connected;
+}
+
+function getPadUrl() {
+  const url = new URL('pad.html', window.location.href);
+  // After the #, so the secret is never sent to the web server.
+  url.hash = stylusPadSecret;
+  return url.toString();
 }
 
 elements.swatches.forEach((swatch) => {
@@ -446,6 +559,7 @@ function setBrushSize(size) {
   for (const sizeInput of elements.sizeInputs) sizeInput.value = size;
   for (const sizeValue of elements.sizeValues) sizeValue.textContent = `${elements.sizeInputs[0].value} px`;
   updateBrushCursor();
+  sharePadState();
 }
 
 elements.sizeInputs.forEach((sizeInput) => {
@@ -457,6 +571,7 @@ function setEraser(selected) {
   elements.eraserButton.setAttribute('aria-pressed', String(eraserSelected));
   elements.canvas.dataset.tool = eraserSelected ? 'eraser' : 'pen';
   elements.eraserButton.setAttribute('aria-label', eraserSelected ? 'Switch to pen' : 'Select eraser');
+  sharePadState();
 }
 
 elements.eraserButton.addEventListener('click', () => {
@@ -470,6 +585,7 @@ function updateFullscreenButton() {
   elements.fullscreenButton.querySelector('span').textContent = isFullscreen ? 'Exit' : 'Full screen';
   elements.fullscreenButton.setAttribute('aria-label', label);
   elements.fullscreenButton.title = label;
+  sharePadState();
 }
 
 elements.fullscreenButton.addEventListener('click', async () => {
@@ -522,6 +638,51 @@ elements.qrDialog.addEventListener('click', (event) => {
   if (event.target === elements.qrDialog) elements.qrDialog.close();
 });
 
+elements.stylusButton.addEventListener('click', async () => {
+  try {
+    if (!stylusPad) {
+      stylusPadSecret = createPadSecret();
+      stylusPad = hostStylusPad(stylusPadSecret, {
+        onPads: updateStylusPads,
+        onInput: handlePadInput,
+        onCommand: handlePadCommand,
+        onPadLeave: handlePadLeave,
+        onDebug: (message) => console.debug('[Sketch Now]', message)
+      });
+      sharePadState();
+    }
+    await QRCode.toCanvas(elements.stylusQrCanvas, getPadUrl(), {
+      width: 256,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#11151c', light: '#ffffff' }
+    });
+    elements.stylusLocalWarning.hidden = !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+    elements.stylusDialog.showModal();
+  } catch (error) {
+    console.error(error);
+    showToast(`Could not start the stylus pad: ${error.message}`);
+  }
+});
+
+// Ends the link for good: the next code has a new secret.
+elements.stylusDisconnectButton.addEventListener('click', async () => {
+  const pad = stylusPad;
+  stylusPad = null;
+  elements.stylusDialog.close();
+  try {
+    await pad?.close();
+    showToast('Stylus phone disconnected.');
+  } catch (error) {
+    console.error(error);
+  }
+});
+
+elements.stylusCloseButton.addEventListener('click', () => elements.stylusDialog.close());
+elements.stylusDialog.addEventListener('click', (event) => {
+  if (event.target === elements.stylusDialog) elements.stylusDialog.close();
+});
+
 elements.copyButton.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(getInviteUrl());
@@ -561,7 +722,7 @@ document.addEventListener('pointerdown', (event) => closeMenus(event.target));
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeMenus();
-  if (event.altKey || elements.qrDialog.open || event.target === elements.roomInput) return;
+  if (event.altKey || elements.qrDialog.open || elements.stylusDialog.open || event.target === elements.roomInput) return;
 
   const key = event.key.toLowerCase();
   const size = Number(elements.sizeInputs[0].value);
@@ -586,13 +747,17 @@ elements.fullscreenDownloadButton.addEventListener('click', () => {
   elements.downloadButton.click();
 });
 
-elements.clearButton.addEventListener('click', () => {
+function clearCanvas() {
   if (!connection) return;
-  const approved = window.confirm('Clear the shared canvas for everyone in this room?');
-  if (!approved) return;
   finishCurrentStroke();
   if (connection.clearAll()) showToast('Canvas cleared. Choose “Restore” to bring it back.');
   else showToast('The canvas is already empty.');
+}
+
+elements.clearButton.addEventListener('click', () => {
+  if (!connection) return;
+  const approved = window.confirm('Clear the shared canvas for everyone in this room?');
+  if (approved) clearCanvas();
 });
 
 elements.undoClearButton.addEventListener('click', () => {
@@ -629,6 +794,7 @@ elements.downloadButton.addEventListener('click', async () => {
 window.addEventListener('beforeunload', () => {
   renderer.dispose();
   connection?.leave();
+  stylusPad?.close();
 });
 
 const initialRoom = normalizeRoomId(new URLSearchParams(window.location.search).get('room') || '') || generateRoomId();

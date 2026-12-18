@@ -4,7 +4,7 @@ import { loadBoard, saveBoard } from './storage.js';
 
 // Namespaces room discovery. Every participant must run a build with the same
 // value; use a different one for an unrelated deployment.
-const APP_ID = 'sketch-now.web.app/v2';
+export const APP_ID = 'sketch-now.web.app/v2';
 
 // Points are relative to the board's shape, so builds with another shape must
 // not share a room. Change this along with the shape.
@@ -13,7 +13,7 @@ const ROOM_SUFFIX = '@16:9';
 const SAVE_DELAY_MS = 100;
 const SAVE_DELAY_WHILE_DRAWING_MS = 1000;
 
-function assertWebCryptoAvailable() {
+export function assertWebCryptoAvailable() {
   const isAvailable =
     globalThis.isSecureContext === true &&
     typeof globalThis.crypto?.subtle?.generateKey === 'function';

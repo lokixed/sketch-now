@@ -41,6 +41,10 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2v2h-2zM15 12h2v5h-5v-2"/></svg>
             <span>QR</span>
           </button>
+          <button id="stylus-button" class="button button-secondary stylus-button" type="button" aria-label="Connect a phone as a stylus pad" title="Use a phone and stylus as a drawing pad">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 3.5 4 4L7 17H3v-4z"/><path d="m10.5 5.5 4 4"/></svg>
+            <span>Stylus</span>
+          </button>
           <button id="join-button" class="button button-secondary" type="button"><span>Join<span class="wide-only"> room</span></span></button>
           <button id="copy-button" class="button button-primary" type="button">
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="6" width="9" height="11" rx="2"/><path d="M5 13H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v1"/></svg>
@@ -182,9 +186,27 @@
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
             </button>
           </header>
-          <canvas id="qr-canvas" role="img" aria-label="QR code for the room invite URL"></canvas>
+          <canvas id="qr-canvas" class="qr-canvas" role="img" aria-label="QR code for the room invite URL"></canvas>
           <p id="qr-room-code" class="qr-room-code"></p>
           <p class="qr-dialog-hint">Scan this code with your phone camera to open the room.</p>
+        </div>
+      </dialog>
+      <dialog id="stylus-dialog" class="qr-dialog" aria-labelledby="stylus-dialog-title">
+        <div class="qr-dialog-panel">
+          <header class="qr-dialog-header">
+            <div>
+              <p class="eyebrow">STYLUS PAD</p>
+              <h2 id="stylus-dialog-title">Connect your stylus</h2>
+            </div>
+            <button id="stylus-close-button" class="qr-close-button" type="button" aria-label="Close stylus dialog" title="Close">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+            </button>
+          </header>
+          <canvas id="stylus-qr-canvas" class="qr-canvas" role="img" aria-label="QR code that opens the stylus pad on your phone"></canvas>
+          <p id="stylus-status" class="stylus-status" data-state="waiting" role="status">Waiting for your phone…</p>
+          <p class="qr-dialog-hint">Scan this with your phone, then draw on the phone with your stylus. The drawing appears here, not on the phone.</p>
+          <p id="stylus-local-warning" class="qr-dialog-hint stylus-warning" hidden>This page is on a local address, which your phone can’t open. Use the published HTTPS site to connect a phone.</p>
+          <button id="stylus-disconnect-button" class="button button-danger" type="button" hidden>Disconnect phone</button>
         </div>
       </dialog>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
