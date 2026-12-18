@@ -59,9 +59,14 @@ export function createCanvasRenderer(canvas, onResize) {
     } else {
       context.beginPath();
       context.moveTo(firstX, firstY);
-      for (let index = 1; index < points.length; index += 1) {
-        context.lineTo(points[index][0] * width, points[index][1] * height);
+      // Curve through the midpoints so the line has no visible corners.
+      for (let index = 1; index < points.length - 1; index += 1) {
+        const [x, y] = points[index];
+        const [nextX, nextY] = points[index + 1];
+        context.quadraticCurveTo(x * width, y * height, ((x + nextX) / 2) * width, ((y + nextY) / 2) * height);
       }
+      const [lastX, lastY] = points[points.length - 1];
+      context.lineTo(lastX * width, lastY * height);
       context.stroke();
     }
     context.restore();
@@ -83,7 +88,7 @@ export function createCanvasRenderer(canvas, onResize) {
 
   function getNormalizedBrushSize(pixels) {
     const rect = canvas.getBoundingClientRect();
-    return pixels / Math.max(1, Math.min(rect.width, rect.height));
+    return Math.max(0.001, Math.min(0.08, pixels / Math.max(1, Math.min(rect.width, rect.height))));
   }
 
   const observer = new ResizeObserver(resize);

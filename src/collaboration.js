@@ -54,6 +54,7 @@ export async function connectToRoom(roomId, callbacks = {}) {
   const snapshotAction = room.makeAction('canvas-snapshot', { kind: 'request' });
 
   let disposed = false;
+  let redoStack = [];
   let saveTimer = null;
   let saveDueAt = Infinity;
 
@@ -67,6 +68,8 @@ export async function connectToRoom(roomId, callbacks = {}) {
     });
   }
 
+  const getState = () => ({ canUndoClear: board.canUndoClear(), canRedo: redoStack.length > 0 });
+
   function notifyChange(saveDelay = SAVE_DELAY_MS) {
     if (disposed) return;
     const dueAt = Date.now() + saveDelay;
@@ -75,7 +78,7 @@ export async function connectToRoom(roomId, callbacks = {}) {
       saveDueAt = dueAt;
       saveTimer = setTimeout(save, saveDelay);
     }
-    callbacks.onChange?.(board.visible(), { canUndoClear: board.canUndoClear() });
+    callbacks.onChange?.(board.visible(), getState());
   }
 
   const getPresence = () => ({
@@ -91,6 +94,12 @@ export async function connectToRoom(roomId, callbacks = {}) {
     canvasEvents.send(payload).catch((error) => {
       callbacks.onError?.(`Could not send drawing update: ${error.message}`);
     });
+  }
+
+  function removeOwnStroke(id) {
+    board.deleteStroke(id);
+    notifyChange();
+    sendEvent({ type: 'delete', id });
   }
 
   canvasEvents.onMessage((message, context) => {
@@ -153,7 +162,7 @@ export async function connectToRoom(roomId, callbacks = {}) {
     userId,
     getPresence,
     getStrokes: () => board.visible(),
-    canUndoClear: () => board.canUndoClear(),
+    getState,
 
     // Returns the new stroke's id, or null when the board is full.
     beginStroke({ color, size, point, tool = 'pen' }) {
@@ -172,6 +181,7 @@ export async function connectToRoom(roomId, callbacks = {}) {
         complete: false
       });
       if (!stroke) return null;
+      redoStack = [];
       notifyChange(SAVE_DELAY_WHILE_DRAWING_MS);
       sendEvent({ type: 'begin', stroke: structuredClone(stroke) });
       return stroke.id;
@@ -193,15 +203,29 @@ export async function connectToRoom(roomId, callbacks = {}) {
     undoLastMine() {
       const ownStroke = board.visible().findLast((stroke) => stroke.userId === userId);
       if (!ownStroke) return false;
-      board.deleteStroke(ownStroke.id);
-      notifyChange();
-      sendEvent({ type: 'delete', id: ownStroke.id });
+      redoStack.push(ownStroke);
+      removeOwnStroke(ownStroke.id);
       return true;
     },
+
+    // Deletes are permanent for every peer, so redo adds a copy with a new id.
+    // It keeps its seq, which puts it back at the same depth.
+    redo() {
+      const undone = redoStack.pop();
+      if (!undone) return false;
+      const stroke = board.addStroke({ ...undone, id: `${userId}:${crypto.randomUUID()}`, complete: true });
+      notifyChange();
+      if (!stroke) return false;
+      sendEvent({ type: 'begin', stroke: structuredClone(stroke) });
+      return true;
+    },
+
+    cancelStroke: removeOwnStroke,
 
     clearAll() {
       const clear = board.clear(`${userId}:${crypto.randomUUID()}`);
       if (!clear) return false;
+      redoStack = [];
       notifyChange();
       sendEvent({ type: 'clear', clear });
       return true;

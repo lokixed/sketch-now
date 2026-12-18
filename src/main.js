@@ -23,6 +23,10 @@ const elements = {
   swatches: Array.from(document.querySelectorAll('.swatch')),
   undoButton: document.querySelector('#undo-button'),
   fullscreenUndoButton: document.querySelector('#fullscreen-undo-button'),
+  redoButton: document.querySelector('#redo-button'),
+  fullscreenRedoButton: document.querySelector('#fullscreen-redo-button'),
+  brushCursor: document.querySelector('#brush-cursor'),
+  menus: Array.from(document.querySelectorAll('details')),
   downloadButton: document.querySelector('#download-button'),
   fullscreenDownloadButton: document.querySelector('#fullscreen-download-button'),
   clearButton: document.querySelector('#clear-button'),
@@ -55,6 +59,10 @@ let frameRequest = 0;
 let toastTimer = null;
 let joining = false;
 let eraserSelected = false;
+let hoverPoint = null;
+
+// Peers reject larger batches of points.
+const MAX_POINTS_PER_MESSAGE = 200;
 
 function getInitialTheme() {
   const savedTheme = localStorage.getItem('open-canvas-theme');
@@ -145,11 +153,13 @@ function updatePresence(presence) {
   }
 }
 
-function updateCanvas(strokes = [], canUndoClear = false) {
+function updateCanvas(strokes = [], { canUndoClear = false, canRedo = false } = {}) {
   renderer.render(strokes);
   const hasOwnStroke = strokes.some((stroke) => stroke.userId === connection?.userId);
   elements.undoButton.disabled = !hasOwnStroke;
   elements.fullscreenUndoButton.disabled = !hasOwnStroke;
+  elements.redoButton.disabled = !canRedo;
+  elements.fullscreenRedoButton.disabled = !canRedo;
   elements.undoClearButton.hidden = !canUndoClear;
   elements.fullscreenUndoClearButton.hidden = !canUndoClear;
 }
@@ -189,7 +199,7 @@ async function joinRoom(rawRoomId) {
 
   try {
     const nextConnection = await connectToRoom(roomId, {
-      onChange: (strokes, { canUndoClear }) => {
+      onChange: (strokes, state) => {
         if (drawingStrokeId && !strokes.some((stroke) => stroke.id === drawingStrokeId)) {
           drawingStrokeId = null;
           queuedPoints = [];
@@ -197,7 +207,7 @@ async function joinRoom(rawRoomId) {
           frameRequest = 0;
           delete elements.canvas.dataset.drawing;
         }
-        updateCanvas(strokes, canUndoClear);
+        updateCanvas(strokes, state);
       },
       onRemoteClear: (undone) => showToast(undone
         ? 'Someone brought the cleared canvas back.'
@@ -211,7 +221,7 @@ async function joinRoom(rawRoomId) {
     });
 
     connection = nextConnection;
-    updateCanvas(connection.getStrokes(), connection.canUndoClear());
+    updateCanvas(connection.getStrokes(), connection.getState());
     updatePresence(connection.getPresence());
     showToast(`Joined room “${roomId}”.`);
   } catch (error) {
@@ -229,7 +239,9 @@ function flushQueuedPoints() {
   if (!drawingStrokeId || !connection || queuedPoints.length === 0) return;
   const batch = queuedPoints;
   queuedPoints = [];
-  connection.appendStrokePoints(drawingStrokeId, batch);
+  for (let start = 0; start < batch.length; start += MAX_POINTS_PER_MESSAGE) {
+    connection.appendStrokePoints(drawingStrokeId, batch.slice(start, start + MAX_POINTS_PER_MESSAGE));
+  }
 }
 
 function finishCurrentStroke() {
@@ -244,11 +256,36 @@ function finishCurrentStroke() {
   queuedPoints = [];
 }
 
+// Outlines the area the pen or eraser will cover. Touch has no hover to show.
+function updateBrushCursor() {
+  elements.brushCursor.hidden = !hoverPoint;
+  if (!hoverPoint) return;
+  const rect = elements.canvas.getBoundingClientRect();
+  const wrapRect = elements.canvas.parentElement.getBoundingClientRect();
+  const diameter = renderer.getNormalizedBrushSize(Number(elements.sizeInputs[0].value)) * Math.min(rect.width, rect.height);
+  elements.brushCursor.style.width = `${diameter}px`;
+  elements.brushCursor.style.height = `${diameter}px`;
+  elements.brushCursor.style.translate =
+    `${hoverPoint.x - wrapRect.left - diameter / 2}px ${hoverPoint.y - wrapRect.top - diameter / 2}px`;
+}
+
+function trackBrushCursor(event) {
+  hoverPoint = event.pointerType === 'touch' ? null : { x: event.clientX, y: event.clientY };
+  updateBrushCursor();
+}
+
+elements.canvas.addEventListener('pointerenter', trackBrushCursor);
+elements.canvas.addEventListener('pointermove', trackBrushCursor);
+elements.canvas.addEventListener('pointerleave', () => {
+  hoverPoint = null;
+  updateBrushCursor();
+});
+
 elements.canvas.addEventListener('pointerdown', (event) => {
   if (event.pointerType === 'pen') {
     activePenPointers.add(event.pointerId);
     if (drawingPointerType === 'touch' && drawingStrokeId) {
-      connection?.undoLastMine();
+      connection?.cancelStroke(drawingStrokeId);
       drawingStrokeId = null;
       drawingPointerId = null;
       drawingPointerType = null;
@@ -284,7 +321,9 @@ elements.canvas.addEventListener('pointerdown', (event) => {
 elements.canvas.addEventListener('pointermove', (event) => {
   if (!drawingStrokeId || !connection || event.pointerId !== drawingPointerId) return;
   event.preventDefault();
-  queuedPoints.push(renderer.getNormalizedPoint(event));
+  // The browser merges fast movement into one event; use every position in it.
+  const moves = event.getCoalescedEvents?.() ?? [];
+  for (const move of moves.length ? moves : [event]) queuedPoints.push(renderer.getNormalizedPoint(move));
   if (!frameRequest) frameRequest = requestAnimationFrame(flushQueuedPoints);
 });
 
@@ -302,25 +341,35 @@ for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 elements.swatches.forEach((swatch) => {
   swatch.addEventListener('click', () => {
     updateSelectedColor(swatch.dataset.color);
+    setEraser(false);
   });
 });
 
 elements.colorInputs.forEach((colorInput) => {
+  colorInput.addEventListener('click', () => setEraser(false));
   colorInput.addEventListener('input', (event) => updateSelectedColor(event.target.value));
 });
 
+function setBrushSize(size) {
+  // The range input clamps the value to its own limits.
+  for (const sizeInput of elements.sizeInputs) sizeInput.value = size;
+  for (const sizeValue of elements.sizeValues) sizeValue.textContent = `${elements.sizeInputs[0].value} px`;
+  updateBrushCursor();
+}
+
 elements.sizeInputs.forEach((sizeInput) => {
-  sizeInput.addEventListener('input', () => {
-    for (const syncedInput of elements.sizeInputs) syncedInput.value = sizeInput.value;
-    for (const sizeValue of elements.sizeValues) sizeValue.textContent = `${sizeInput.value} px`;
-  });
+  sizeInput.addEventListener('input', () => setBrushSize(sizeInput.value));
 });
 
-elements.eraserButton.addEventListener('click', () => {
-  eraserSelected = !eraserSelected;
+function setEraser(selected) {
+  eraserSelected = selected;
   elements.eraserButton.setAttribute('aria-pressed', String(eraserSelected));
   elements.canvas.dataset.tool = eraserSelected ? 'eraser' : 'pen';
   elements.eraserButton.setAttribute('aria-label', eraserSelected ? 'Switch to pen' : 'Select eraser');
+}
+
+elements.eraserButton.addEventListener('click', () => {
+  setEraser(!eraserSelected);
   showToast(eraserSelected ? 'Eraser selected. Draw over marks to erase them.' : 'Pen selected.');
 });
 
@@ -385,13 +434,53 @@ elements.copyButton.addEventListener('click', async () => {
 });
 
 elements.undoButton.addEventListener('click', () => {
-  if (!connection) return;
+  if (!connection || drawingStrokeId) return;
   if (connection.undoLastMine()) showToast('Your last stroke was removed.');
 });
 
 elements.fullscreenUndoButton.addEventListener('click', () => {
   elements.fullscreenMoreMenu.open = false;
   elements.undoButton.click();
+});
+
+elements.redoButton.addEventListener('click', () => {
+  if (!connection || drawingStrokeId) return;
+  if (connection.redo()) showToast('Your stroke is back.');
+});
+
+elements.fullscreenRedoButton.addEventListener('click', () => {
+  elements.fullscreenMoreMenu.open = false;
+  elements.redoButton.click();
+});
+
+function closeMenus(exceptContaining = null) {
+  for (const menu of elements.menus) {
+    if (!menu.contains(exceptContaining)) menu.open = false;
+  }
+}
+
+document.addEventListener('pointerdown', (event) => closeMenus(event.target));
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeMenus();
+  if (event.altKey || elements.qrDialog.open || event.target === elements.roomInput) return;
+
+  const key = event.key.toLowerCase();
+  const size = Number(elements.sizeInputs[0].value);
+  let action = null;
+  if (event.ctrlKey || event.metaKey) {
+    if (key === 'z') action = () => (event.shiftKey ? elements.redoButton : elements.undoButton).click();
+    if (key === 'y') action = () => elements.redoButton.click();
+  } else if (key === 'e') {
+    if (!event.repeat) action = () => elements.eraserButton.click();
+  } else if (key === '[') {
+    action = () => setBrushSize(size - 2);
+  } else if (key === ']') {
+    action = () => setBrushSize(size + 2);
+  }
+  if (!action) return;
+  event.preventDefault();
+  action();
 });
 
 elements.fullscreenDownloadButton.addEventListener('click', () => {

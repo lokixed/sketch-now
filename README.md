@@ -10,7 +10,8 @@ A minimal collaborative drawing canvas built with Vite, vanilla JavaScript, and 
 - Pen color presets and a custom color picker.
 - Drawing controls share the canvas header with Eraser and Full screen. The pen-size button opens a vertical slider; fullscreen actions are in the **More** menu, and the default pen color follows the light or dark theme.
 - Adjustable pen size.
-- Undo your own most recent stroke.
+- Undo and redo your own strokes.
+- Keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo, E eraser, `[` and `]` brush size.
 - Clear the shared canvas for everyone in the room, and undo a clear.
 - Boards are saved in the browser (IndexedDB), so refreshing keeps your drawing and your ability to undo it. Saved boards expire after 30 days.
 - Every screen shows the same 4:3 board, and the default pen adapts to each viewer's light or dark theme.
