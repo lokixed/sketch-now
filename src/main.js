@@ -14,6 +14,7 @@ const elements = {
   joinButton: document.querySelector('#join-button'),
   copyButton: document.querySelector('#copy-button'),
   connectionStatus: document.querySelector('#connection-status'),
+  retryButton: document.querySelector('#retry-button'),
   connectionLabel: document.querySelector('#connection-label'),
   participantLabel: document.querySelector('#participant-label'),
   canvasRoomLabel: document.querySelector('#canvas-room-label'),
@@ -140,6 +141,7 @@ function showToast(message) {
 function setConnectionStatus(message, state = 'waiting') {
   elements.connectionLabel.textContent = message;
   elements.connectionStatus.dataset.state = state;
+  elements.retryButton.hidden = state !== 'error';
 }
 
 function updatePresence(presence) {
@@ -148,6 +150,8 @@ function updatePresence(presence) {
   elements.participantLabel.textContent = participants === 1 ? 'Just you' : `${participants} people here`;
   if (peers > 0) {
     setConnectionStatus(`Connected · ${peers} ${peers === 1 ? 'peer' : 'peers'}`, 'connected');
+  } else if (!navigator.onLine) {
+    setConnectionStatus('You’re offline', 'error');
   } else {
     setConnectionStatus('Room open · waiting for others', 'waiting');
   }
@@ -172,10 +176,10 @@ function updateSelectedColor(color) {
   }
 }
 
-async function joinRoom(rawRoomId) {
+async function joinRoom(rawRoomId, { reconnect = false } = {}) {
   const roomId = normalizeRoomId(rawRoomId) || generateRoomId();
   if (joining) return;
-  if (roomId === currentRoomId && connection) {
+  if (roomId === currentRoomId && connection && !reconnect) {
     showToast('You are already in that room.');
     return;
   }
@@ -190,7 +194,11 @@ async function joinRoom(rawRoomId) {
   drawingStrokeId = null;
   queuedPoints = [];
   if (frameRequest) cancelAnimationFrame(frameRequest);
-  if (previousConnection) await previousConnection.leave();
+  try {
+    await previousConnection?.leave();
+  } catch (error) {
+    console.error(error);
+  }
 
   currentRoomId = roomId;
   elements.roomInput.value = roomId;
@@ -226,7 +234,7 @@ async function joinRoom(rawRoomId) {
     showToast(`Joined room “${roomId}”.`);
   } catch (error) {
     console.error(error);
-    setConnectionStatus('Could not join room', 'error');
+    setConnectionStatus('Couldn’t join', 'error');
     showToast(`Could not join room: ${error.message}`);
   } finally {
     joining = false;
@@ -296,6 +304,7 @@ elements.canvas.addEventListener('pointerdown', (event) => {
     }
   }
 
+  if (!connection && !joining) showToast('Not connected to the room. Choose Retry to start drawing.');
   if (!connection || joining || drawingStrokeId) return;
   if (event.pointerType === 'touch' && activePenPointers.size > 0) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -397,6 +406,13 @@ elements.fullscreenButton.addEventListener('click', async () => {
 
 document.addEventListener('fullscreenchange', updateFullscreenButton);
 elements.fullscreenButton.hidden = !elements.canvasCard.requestFullscreen;
+
+elements.retryButton.addEventListener('click', () => joinRoom(currentRoomId, { reconnect: true }));
+for (const eventName of ['online', 'offline']) {
+  window.addEventListener(eventName, () => {
+    if (connection) updatePresence(connection.getPresence());
+  });
+}
 
 elements.joinButton.addEventListener('click', () => joinRoom(elements.roomInput.value));
 elements.roomInput.addEventListener('keydown', (event) => {

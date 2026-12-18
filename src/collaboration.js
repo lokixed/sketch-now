@@ -151,8 +151,9 @@ export async function connectToRoom(roomId, callbacks = {}) {
   room.onUserJoin(() => notifyPresence());
   room.onUserLeave(() => notifyPresence());
   room.onError((error) => {
-    callbacks.onError?.(error?.message || 'A room connection error occurred.');
+    // Presence first: it would otherwise replace the error status right away.
     notifyPresence();
+    callbacks.onError?.(error?.message || 'A room connection error occurred.');
   });
 
   window.addEventListener('pagehide', save);
