@@ -11,7 +11,9 @@ A minimal collaborative drawing canvas built with Vite, vanilla JavaScript, and 
 - Drawing controls share the canvas header with Eraser and Full screen. The pen-size button opens a vertical slider; fullscreen actions are in the **More** menu, and the default pen color follows the light or dark theme.
 - Adjustable pen size.
 - Undo your own most recent stroke.
-- Clear the shared canvas for everyone in the room.
+- Clear the shared canvas for everyone in the room, and undo a clear.
+- Boards are saved in the browser (IndexedDB), so refreshing keeps your drawing and your ability to undo it. Saved boards expire after 30 days.
+- Every screen shows the same 4:3 board, and the default pen adapts to each viewer's light or dark theme.
 - Download the current canvas as a PNG.
 - Late joiners request a snapshot from an existing peer and receive the current drawing.
 - Responsive canvas with mouse, pen, and touch input. Touch drawing is ignored while a stylus is in use, and an in-progress touch stroke is discarded if stylus input begins.
@@ -44,7 +46,7 @@ A minimal collaborative drawing canvas built with Vite, vanilla JavaScript, and 
 5. Open the local URL printed by Vite, usually `http://localhost:5173`.
 6. Click **Copy invite** to copy the room URL. Everyone must open the same URL to join that room.
 
-To test with two participants on one computer, open the same URL in two different browsers or in a normal and private/incognito window. This project uses Trystero's `identity: 'none'` mode so each tab gets its own participant identity.
+To test with two participants on one computer, open the same URL in two different browsers or in a normal and private/incognito window. Tabs in the same browser profile share one saved identity and count as one person.
 
 Bun creates a `bun.lock` lockfile when dependencies are installed. Keep that file with the project if you want reproducible installs.
 
@@ -79,16 +81,10 @@ The copied invite link contains the exact host name you are using. A `localhost`
 
 ## Important configuration before public deployment
 
-Open `src/collaboration.js` and change:
+If you deploy your own copy, open `src/collaboration.js` and change `APP_ID` to a globally unique, stable identifier that you control:
 
 ```js
-const APP_ID = 'open-canvas.demo';
-```
-
-to a globally unique, stable identifier that you control, for example:
-
-```js
-const APP_ID = 'your-domain.example/open-canvas';
+const APP_ID = 'sketch-now.web.app/v2';
 ```
 
 Every participant must run a build that uses the same `APP_ID`. Different applications should not reuse one another's ID because Trystero uses it as part of room discovery.
@@ -97,12 +93,12 @@ Every participant must run a build that uses the same `APP_ID`. Different applic
 
 - Each pointer stroke is streamed as small messages through a Trystero action channel. The local drawing is rendered immediately; other participants receive the stroke as it is drawn.
 - When a peer joins, the app requests a snapshot from that peer so late joiners can see strokes that were drawn earlier.
-- Clear operations advance a shared logical epoch. A stroke from an older epoch is ignored, preventing delayed old drawing messages from restoring a cleared board.
+- A clear is a shared record of the strokes it hides, so a stale copy cannot bring them back and strokes it never saw are kept. Anyone in the room can undo the three most recent clears.
 - Undo sends a delete event for the current user's latest stroke. Clear is room-wide and affects everyone.
 
 ## Notes and limitations
 
-- This is a lightweight peer-to-peer whiteboard, not a hosted document service. The drawing exists while at least one participant retains the room state. If every participant leaves, there is no server-side copy to restore later.
+- This is a lightweight peer-to-peer whiteboard, not a hosted document service. There is no server-side copy: a drawing survives only in the browsers of people who opened the room, for up to 30 days.
 - Room names are not private passwords. Anyone who gets the invite link can join. Trystero encrypts WebRTC data channels, but the room ID itself is a discovery key, not an access-control system.
 - Peer-to-peer connectivity depends on browser/network conditions. Some restrictive NATs, corporate firewalls, or VPNs may prevent a direct connection; a TURN server may be needed for reliable connectivity in those environments.
 - A very large number of strokes can increase memory use and snapshot transfer time. This starter app is intended for small collaborative rooms.
@@ -116,9 +112,12 @@ open-canvas/
 ├── package.json
 ├── README.md
 └── src/
+    ├── board.js
+    ├── board.test.js
     ├── canvas.js
     ├── collaboration.js
     ├── main.js
+    ├── storage.js
     └── styles.css
 ```
 
@@ -129,4 +128,5 @@ open-canvas/
 | Install dependencies | `bun install` |
 | Start development server | `bun run dev` |
 | Create production build | `bun run build` |
+| Run the board tests | `bun run test` |
 | Preview production build | `bun run preview` |

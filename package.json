@@ -9,7 +9,10 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "test": "node --test \"src/*.test.js\"",
+    "preview": "vite preview --host 0.0.0.0",
+    "predeploy": "vite build",
+    "deploy": "firebase deploy --only hosting"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

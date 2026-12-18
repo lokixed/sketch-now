@@ -4,12 +4,12 @@ export function createCanvasRenderer(canvas, onResize) {
   let height = 0;
   let pixelRatio = 1;
   let lastStrokes = [];
-  let backgroundColor = '#ffffff';
+  let theme = { paper: '#ffffff', ink: '#20242c' };
 
   function paint(strokes) {
     if (!width || !height) return;
     context.save();
-    context.fillStyle = backgroundColor;
+    context.fillStyle = theme.paper;
     context.fillRect(0, 0, width, height);
     context.restore();
     for (const stroke of strokes) drawStroke(stroke);
@@ -42,7 +42,7 @@ export function createCanvasRenderer(canvas, onResize) {
     const points = stroke.points;
 
     context.save();
-    const color = stroke.tool === 'eraser' ? backgroundColor : stroke.color;
+    const color = stroke.tool === 'eraser' ? theme.paper : theme[stroke.color] ?? stroke.color;
     context.strokeStyle = color;
     context.fillStyle = color;
     context.lineWidth = lineWidth;
@@ -93,8 +93,9 @@ export function createCanvasRenderer(canvas, onResize) {
 
   return {
     render,
-    setBackground(color) {
-      backgroundColor = color;
+    // Maps the 'ink' and 'paper' stroke colors to this viewer's theme.
+    setTheme(nextTheme) {
+      theme = nextTheme;
       paint(lastStrokes);
     },
     getNormalizedPoint,

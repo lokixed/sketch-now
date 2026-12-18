@@ -26,6 +26,8 @@ const elements = {
   downloadButton: document.querySelector('#download-button'),
   fullscreenDownloadButton: document.querySelector('#fullscreen-download-button'),
   clearButton: document.querySelector('#clear-button'),
+  undoClearButton: document.querySelector('#undo-clear-button'),
+  fullscreenUndoClearButton: document.querySelector('#fullscreen-undo-clear-button'),
   fullscreenClearButton: document.querySelector('#fullscreen-clear-button'),
   fullscreenMoreMenu: document.querySelector('#fullscreen-more-menu'),
   canvasCard: document.querySelector('.canvas-card'),
@@ -38,8 +40,12 @@ const elements = {
 const renderer = createCanvasRenderer(elements.canvas);
 let connection = null;
 let currentRoomId = '';
-let selectedColor = elements.colorInputs[0].value;
-let followThemePen = true;
+const THEME_COLORS = {
+  light: { paper: '#ffffff', ink: '#20242c' },
+  dark: { paper: '#171b22', ink: '#ffffff' }
+};
+let themeColors = THEME_COLORS.light;
+let selectedColor = 'ink';
 let drawingStrokeId = null;
 let drawingPointerId = null;
 let drawingPointerType = null;
@@ -58,22 +64,20 @@ function getInitialTheme() {
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
+  themeColors = THEME_COLORS[theme];
   for (const swatch of elements.swatches) {
     if (!swatch.dataset.lightColor) continue;
     const color = theme === 'dark' ? swatch.dataset.darkColor : swatch.dataset.lightColor;
     const label = theme === 'dark' ? swatch.dataset.darkLabel : swatch.dataset.lightLabel;
-    swatch.dataset.color = color;
     swatch.style.setProperty('--swatch', color);
     swatch.setAttribute('aria-label', label);
     swatch.title = label;
   }
-  if (followThemePen) {
-    updateSelectedColor(theme === 'dark' ? '#ffffff' : '#20242c', true);
-  }
+  updateSelectedColor(selectedColor);
   elements.themeToggle.setAttribute('aria-label', `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`);
   elements.themeToggle.title = `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#11151c' : '#f5f6f8');
-  renderer.setBackground(theme === 'dark' ? '#171b22' : '#ffffff');
+  renderer.setTheme(themeColors);
 }
 
 applyTheme(getInitialTheme());
@@ -141,17 +145,18 @@ function updatePresence(presence) {
   }
 }
 
-function updateCanvas(strokes = []) {
+function updateCanvas(strokes = [], canUndoClear = false) {
   renderer.render(strokes);
   const hasOwnStroke = strokes.some((stroke) => stroke.userId === connection?.userId);
   elements.undoButton.disabled = !hasOwnStroke;
   elements.fullscreenUndoButton.disabled = !hasOwnStroke;
+  elements.undoClearButton.hidden = !canUndoClear;
+  elements.fullscreenUndoClearButton.hidden = !canUndoClear;
 }
 
-function updateSelectedColor(color, shouldFollowTheme = false) {
+function updateSelectedColor(color) {
   selectedColor = color.toLowerCase();
-  followThemePen = shouldFollowTheme;
-  for (const colorInput of elements.colorInputs) colorInput.value = selectedColor;
+  for (const colorInput of elements.colorInputs) colorInput.value = themeColors[selectedColor] ?? selectedColor;
   for (const swatch of elements.swatches) {
     swatch.classList.toggle('is-selected', swatch.dataset.color === selectedColor);
   }
@@ -184,7 +189,7 @@ async function joinRoom(rawRoomId) {
 
   try {
     const nextConnection = await connectToRoom(roomId, {
-      onChange: (strokes) => {
+      onChange: (strokes, { canUndoClear }) => {
         if (drawingStrokeId && !strokes.some((stroke) => stroke.id === drawingStrokeId)) {
           drawingStrokeId = null;
           queuedPoints = [];
@@ -192,8 +197,11 @@ async function joinRoom(rawRoomId) {
           frameRequest = 0;
           delete elements.canvas.dataset.drawing;
         }
-        updateCanvas(strokes);
+        updateCanvas(strokes, canUndoClear);
       },
+      onRemoteClear: (undone) => showToast(undone
+        ? 'Someone brought the cleared canvas back.'
+        : 'Someone cleared the canvas. Choose “Undo clear” to bring it back.'),
       onPresence: updatePresence,
       onError: (message) => {
         setConnectionStatus('Connection issue', 'error');
@@ -203,7 +211,7 @@ async function joinRoom(rawRoomId) {
     });
 
     connection = nextConnection;
-    updateCanvas(connection.getStrokes());
+    updateCanvas(connection.getStrokes(), connection.canUndoClear());
     updatePresence(connection.getPresence());
     showToast(`Joined room “${roomId}”.`);
   } catch (error) {
@@ -256,9 +264,6 @@ elements.canvas.addEventListener('pointerdown', (event) => {
   if (event.pointerType === 'mouse' && event.button !== 0) return;
 
   event.preventDefault();
-  elements.canvas.setPointerCapture(event.pointerId);
-  drawingPointerId = event.pointerId;
-  drawingPointerType = event.pointerType;
   const size = Number(elements.sizeInputs[0].value);
   drawingStrokeId = connection.beginStroke({
     color: selectedColor,
@@ -266,6 +271,13 @@ elements.canvas.addEventListener('pointerdown', (event) => {
     size: renderer.getNormalizedBrushSize(size),
     point: renderer.getNormalizedPoint(event)
   });
+  if (!drawingStrokeId) {
+    showToast('This canvas is full. Clear it to keep drawing.');
+    return;
+  }
+  elements.canvas.setPointerCapture(event.pointerId);
+  drawingPointerId = event.pointerId;
+  drawingPointerType = event.pointerType;
   elements.canvas.dataset.drawing = 'true';
 });
 
@@ -289,7 +301,7 @@ for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 
 elements.swatches.forEach((swatch) => {
   swatch.addEventListener('click', () => {
-    updateSelectedColor(swatch.dataset.color, swatch.classList.contains('theme-pen-swatch'));
+    updateSelectedColor(swatch.dataset.color);
   });
 });
 
@@ -392,8 +404,17 @@ elements.clearButton.addEventListener('click', () => {
   const approved = window.confirm('Clear the shared canvas for everyone in this room?');
   if (!approved) return;
   finishCurrentStroke();
-  connection.clearAll();
-  showToast('The shared canvas has been cleared.');
+  if (connection.clearAll()) showToast('Canvas cleared. Choose “Undo clear” to bring it back.');
+  else showToast('The canvas is already empty.');
+});
+
+elements.undoClearButton.addEventListener('click', () => {
+  if (connection?.undoClear()) showToast('The cleared drawing is back.');
+});
+
+elements.fullscreenUndoClearButton.addEventListener('click', () => {
+  elements.fullscreenMoreMenu.open = false;
+  elements.undoClearButton.click();
 });
 
 elements.fullscreenClearButton.addEventListener('click', () => {
@@ -425,5 +446,4 @@ window.addEventListener('beforeunload', () => {
 
 const initialRoom = normalizeRoomId(new URLSearchParams(window.location.search).get('room') || '') || generateRoomId();
 elements.roomInput.value = initialRoom;
-updateSelectedColor(selectedColor, true);
 joinRoom(initialRoom);
