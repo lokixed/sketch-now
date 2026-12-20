@@ -1,4 +1,3 @@
-import './pad.css';
 import { PALM_CONTACT_SIZE } from './pointer.js';
 import { connectAsStylusPad, isValidPadSecret } from './stylus-link.js';
 

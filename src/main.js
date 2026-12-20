@@ -1,4 +1,3 @@
-import './styles.css';
 import QRCode from 'qrcode';
 import { createCanvasRenderer } from './canvas.js';
 import { connectToRoom } from './collaboration.js';

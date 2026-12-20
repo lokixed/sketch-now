@@ -8,6 +8,11 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/sketch-now-logo.png" />
     <title>Stylus pad — Sketch Now</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Patrick+Hand&display=swap" />
+    <!-- Linked here, not imported from JavaScript, so the page is styled before its first paint. -->
+    <link rel="stylesheet" href="/src/pad.css" />
   </head>
   <body>
     <header class="pad-bar">
@@ -28,7 +33,7 @@
         <button class="pad-swatch" data-color="#7d4fb5" style="--swatch:#7d4fb5" type="button" aria-pressed="false" aria-label="Violet"></button>
         <label class="pad-custom-color">
           <input id="pad-color" type="color" value="#222222" aria-label="Custom pen color" />
-          <span aria-hidden="true">+</span>
+          <svg class="plus-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2 6h8"/></svg>
         </label>
     </fieldset>
     <main class="pad-stage">
