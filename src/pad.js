@@ -18,6 +18,7 @@ const menu = document.querySelector('#pad-menu');
 const downloadButton = document.querySelector('#pad-download');
 const restoreButton = document.querySelector('#pad-restore');
 const clearButton = document.querySelector('#pad-clear');
+const clearDialog = document.querySelector('#pad-clear-dialog');
 const exitButton = document.querySelector('#pad-exit');
 const fullscreenButton = document.querySelector('#pad-fullscreen');
 
@@ -32,7 +33,6 @@ let queuedPoints = [];
 let hoverPoint = null;
 let frameRequest = 0;
 let wakeLock = null;
-let clearTimer = null;
 
 function setStatus(text, state, hint = '') {
   status.textContent = text;
@@ -120,6 +120,7 @@ function onState(state) {
   // Do not pull the slider from under a pen that is still dragging it.
   if (!sizeInput.matches(':active')) sizeInput.value = state.size;
   sizeValue.textContent = `${state.size} px`;
+  showSliderFill();
   eraserButton.setAttribute('aria-pressed', String(state.eraser));
   undoButton.disabled = !state.canUndo;
   redoButton.disabled = !state.canRedo;
@@ -127,16 +128,9 @@ function onState(state) {
   exitButton.hidden = !state.fullscreen;
 }
 
-function resetClear() {
-  clearTimeout(clearTimer);
-  clearTimer = null;
-  clearButton.textContent = 'Clear canvas';
-}
-
 function setMenuOpen(open) {
   menu.hidden = !open;
   moreButton.setAttribute('aria-expanded', String(open));
-  resetClear();
 }
 
 // A palm, or any contact while a stroke is being drawn, must not press a button.
@@ -152,8 +146,17 @@ document.addEventListener('click', (event) => {
 
 for (const swatch of swatches) swatch.addEventListener('click', () => link?.sendCommand('color', swatch.dataset.color));
 colorInput.addEventListener('input', () => link?.sendCommand('color', colorInput.value));
+// The slider's track is shaded up to the thumb, like a pencil wash.
+function showSliderFill() {
+  const min = Number(sizeInput.min);
+  const fill = ((Number(sizeInput.value) - min) / (Number(sizeInput.max) - min)) * 100;
+  sizeInput.style.setProperty('--fill', `${fill}%`);
+}
+showSliderFill();
+
 sizeInput.addEventListener('input', () => {
   sizeValue.textContent = `${sizeInput.value} px`;
+  showSliderFill();
   link?.sendCommand('size', Number(sizeInput.value));
 });
 undoButton.addEventListener('click', () => link?.sendCommand('undo'));
@@ -167,13 +170,16 @@ for (const [button, name] of [[downloadButton, 'download'], [restoreButton, 'res
   });
 }
 clearButton.addEventListener('click', () => {
-  if (clearTimer === null) {
-    clearButton.textContent = 'Tap again to clear for everyone';
-    clearTimer = setTimeout(resetClear, 4000);
-    return;
-  }
-  link?.sendCommand('clear');
   setMenuOpen(false);
+  clearDialog.returnValue = '';
+  clearDialog.showModal();
+});
+clearDialog.addEventListener('close', () => {
+  if (clearDialog.returnValue === 'clear') link?.sendCommand('clear');
+});
+// A tap on the backdrop cancels.
+clearDialog.addEventListener('click', (event) => {
+  if (event.target === clearDialog) clearDialog.close();
 });
 
 surface.addEventListener('pointerenter', notePen);

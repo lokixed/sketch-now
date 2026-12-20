@@ -15,6 +15,7 @@ const elements = {
   qrCloseButton: document.querySelector('#qr-close-button'),
   stylusButton: document.querySelector('#stylus-button'),
   stylusDialog: document.querySelector('#stylus-dialog'),
+  clearDialog: document.querySelector('#clear-dialog'),
   stylusQrCanvas: document.querySelector('#stylus-qr-canvas'),
   stylusStatus: document.querySelector('#stylus-status'),
   stylusLocalWarning: document.querySelector('#stylus-local-warning'),
@@ -56,8 +57,8 @@ const renderer = createCanvasRenderer(elements.canvas);
 let connection = null;
 let currentRoomId = '';
 const THEME_COLORS = {
-  light: { paper: '#ffffff', ink: '#20242c' },
-  dark: { paper: '#171b22', ink: '#ffffff' }
+  light: { paper: '#ffffff', ink: '#222222' },
+  dark: { paper: '#212121', ink: '#f2f2f0' }
 };
 let themeColors = THEME_COLORS.light;
 let selectedColor = 'ink';
@@ -105,7 +106,7 @@ function applyTheme(theme) {
   updateSelectedColor(selectedColor);
   elements.themeToggle.setAttribute('aria-label', `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`);
   elements.themeToggle.title = `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#11151c' : '#f5f6f8');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1c1c1c' : '#f7f7f5');
   renderer.setTheme(themeColors);
 }
 
@@ -558,13 +559,24 @@ function setBrushSize(size) {
   // The range input clamps the value to its own limits.
   for (const sizeInput of elements.sizeInputs) sizeInput.value = size;
   for (const sizeValue of elements.sizeValues) sizeValue.textContent = `${elements.sizeInputs[0].value} px`;
+  showSliderFill();
   updateBrushCursor();
   sharePadState();
+}
+
+// The slider's track is shaded up to the thumb, like a pencil wash.
+function showSliderFill() {
+  for (const sizeInput of elements.sizeInputs) {
+    const min = Number(sizeInput.min);
+    const fill = ((Number(sizeInput.value) - min) / (Number(sizeInput.max) - min)) * 100;
+    sizeInput.style.setProperty('--fill', `${fill}%`);
+  }
 }
 
 elements.sizeInputs.forEach((sizeInput) => {
   sizeInput.addEventListener('input', () => setBrushSize(sizeInput.value));
 });
+showSliderFill();
 
 function setEraser(selected) {
   eraserSelected = selected;
@@ -623,7 +635,7 @@ elements.qrButton.addEventListener('click', async () => {
       width: 256,
       margin: 2,
       errorCorrectionLevel: 'M',
-      color: { dark: '#11151c', light: '#ffffff' }
+      color: { dark: '#222222', light: '#ffffff' }
     });
     elements.qrRoomCode.textContent = currentRoomId;
     elements.qrDialog.showModal();
@@ -655,7 +667,7 @@ elements.stylusButton.addEventListener('click', async () => {
       width: 256,
       margin: 2,
       errorCorrectionLevel: 'M',
-      color: { dark: '#11151c', light: '#ffffff' }
+      color: { dark: '#222222', light: '#ffffff' }
     });
     elements.stylusLocalWarning.hidden = !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
     elements.stylusDialog.showModal();
@@ -722,7 +734,7 @@ document.addEventListener('pointerdown', (event) => closeMenus(event.target));
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeMenus();
-  if (event.altKey || elements.qrDialog.open || elements.stylusDialog.open || event.target === elements.roomInput) return;
+  if (event.altKey || elements.qrDialog.open || elements.stylusDialog.open || elements.clearDialog.open || event.target === elements.roomInput) return;
 
   const key = event.key.toLowerCase();
   const size = Number(elements.sizeInputs[0].value);
@@ -756,8 +768,16 @@ function clearCanvas() {
 
 elements.clearButton.addEventListener('click', () => {
   if (!connection) return;
-  const approved = window.confirm('Clear the shared canvas for everyone in this room?');
-  if (approved) clearCanvas();
+  elements.clearDialog.returnValue = '';
+  elements.clearDialog.showModal();
+});
+
+elements.clearDialog.addEventListener('close', () => {
+  if (elements.clearDialog.returnValue === 'clear') clearCanvas();
+});
+// A click on the backdrop cancels.
+elements.clearDialog.addEventListener('click', (event) => {
+  if (event.target === elements.clearDialog) elements.clearDialog.close();
 });
 
 elements.undoClearButton.addEventListener('click', () => {

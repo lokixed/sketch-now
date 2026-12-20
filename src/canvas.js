@@ -4,7 +4,7 @@ export function createCanvasRenderer(canvas, onResize) {
   let height = 0;
   let pixelRatio = 1;
   let lastStrokes = [];
-  let theme = { paper: '#ffffff', ink: '#20242c' };
+  let theme = { paper: '#ffffff', ink: '#222222' };
 
   function paint(strokes) {
     if (!width || !height) return;

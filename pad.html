@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#11151c" />
+    <meta name="theme-color" content="#1c1c1c" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/sketch-now-logo.png" />
     <title>Stylus pad — Sketch Now</title>
@@ -19,15 +19,15 @@
       </button>
     </header>
     <fieldset class="pad-tools pad-colors" aria-label="Pen color" disabled>
-        <button class="pad-swatch" data-color="ink" style="--swatch:#ffffff" type="button" aria-pressed="false" aria-label="Default pen color"></button>
-        <button class="pad-swatch" data-color="paper" style="--swatch:#171b22" type="button" aria-pressed="false" aria-label="Paper color"></button>
-        <button class="pad-swatch" data-color="#e05252" style="--swatch:#e05252" type="button" aria-pressed="false" aria-label="Red"></button>
-        <button class="pad-swatch" data-color="#e69b36" style="--swatch:#e69b36" type="button" aria-pressed="false" aria-label="Orange"></button>
-        <button class="pad-swatch" data-color="#35a477" style="--swatch:#35a477" type="button" aria-pressed="false" aria-label="Green"></button>
-        <button class="pad-swatch" data-color="#3984d6" style="--swatch:#3984d6" type="button" aria-pressed="false" aria-label="Blue"></button>
-        <button class="pad-swatch" data-color="#9064cf" style="--swatch:#9064cf" type="button" aria-pressed="false" aria-label="Violet"></button>
+        <button class="pad-swatch" data-color="ink" style="--swatch:#f2f2f0" type="button" aria-pressed="false" aria-label="Default pen color"></button>
+        <button class="pad-swatch" data-color="paper" style="--swatch:#212121" type="button" aria-pressed="false" aria-label="Paper color"></button>
+        <button class="pad-swatch" data-color="#d9423a" style="--swatch:#d9423a" type="button" aria-pressed="false" aria-label="Red"></button>
+        <button class="pad-swatch" data-color="#e7b416" style="--swatch:#e7b416" type="button" aria-pressed="false" aria-label="Yellow"></button>
+        <button class="pad-swatch" data-color="#4f9d38" style="--swatch:#4f9d38" type="button" aria-pressed="false" aria-label="Green"></button>
+        <button class="pad-swatch" data-color="#2f74c0" style="--swatch:#2f74c0" type="button" aria-pressed="false" aria-label="Blue"></button>
+        <button class="pad-swatch" data-color="#7d4fb5" style="--swatch:#7d4fb5" type="button" aria-pressed="false" aria-label="Violet"></button>
         <label class="pad-custom-color">
-          <input id="pad-color" type="color" value="#20242c" aria-label="Custom pen color" />
+          <input id="pad-color" type="color" value="#222222" aria-label="Custom pen color" />
           <span aria-hidden="true">+</span>
         </label>
     </fieldset>
@@ -65,6 +65,17 @@
       </div>
     </fieldset>
     <p class="pad-rotate">Turn your phone sideways for a bigger pad.</p>
+    <dialog id="pad-clear-dialog" class="pad-dialog" aria-labelledby="pad-clear-title" aria-describedby="pad-clear-text">
+      <form method="dialog">
+        <p class="pad-dialog-eyebrow">CLEAR CANVAS</p>
+        <h2 id="pad-clear-title">Clear for everyone?</h2>
+        <p id="pad-clear-text">This wipes the shared canvas for everyone in this room. You can bring it back with Restore.</p>
+        <div class="pad-dialog-actions">
+          <button class="pad-button" type="submit" value="cancel" autofocus>Cancel</button>
+          <button class="pad-button pad-danger" type="submit" value="clear">Clear</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/src/pad.js"></script>
   </body>
 </html>

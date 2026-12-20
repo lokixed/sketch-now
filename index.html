@@ -7,7 +7,7 @@
       name="description"
       content="A minimal real-time collaborative drawing canvas powered by Trystero."
     />
-    <meta name="theme-color" content="#f5f6f8" />
+    <meta name="theme-color" content="#f7f7f5" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/sketch-now-logo.png" />
     <title>Sketch Now — Draw together</title>
@@ -72,16 +72,16 @@
                     <span class="tool-label">PEN COLOR</span>
                     <div class="color-controls">
                       <div class="swatches" role="group" aria-label="Quick pen colors">
-                        <button class="swatch theme-pen-swatch is-selected" data-light-color="#20242c" data-dark-color="#ffffff" data-light-label="Black pen for light theme" data-dark-label="White pen for dark theme" data-color="ink" style="--swatch:#20242c" type="button" aria-label="Black pen for light theme" title="Black pen for light theme; white pen for dark theme"></button>
-                        <button class="swatch inverse-theme-pen-swatch" data-light-color="#ffffff" data-dark-color="#20242c" data-light-label="White pen for light theme" data-dark-label="Black pen for dark theme" data-color="paper" style="--swatch:#ffffff" type="button" aria-label="White pen for light theme" title="White pen for light theme; black pen for dark theme"></button>
-                        <button class="swatch" data-color="#e05252" style="--swatch:#e05252" type="button" aria-label="Red" title="Red"></button>
-                        <button class="swatch" data-color="#e69b36" style="--swatch:#e69b36" type="button" aria-label="Orange" title="Orange"></button>
-                        <button class="swatch" data-color="#35a477" style="--swatch:#35a477" type="button" aria-label="Green" title="Green"></button>
-                        <button class="swatch" data-color="#3984d6" style="--swatch:#3984d6" type="button" aria-label="Blue" title="Blue"></button>
-                        <button class="swatch" data-color="#9064cf" style="--swatch:#9064cf" type="button" aria-label="Violet" title="Violet"></button>
+                        <button class="swatch theme-pen-swatch is-selected" data-light-color="#222222" data-dark-color="#ffffff" data-light-label="Black pen for light theme" data-dark-label="White pen for dark theme" data-color="ink" style="--swatch:#222222" type="button" aria-label="Black pen for light theme" title="Black pen for light theme; white pen for dark theme"></button>
+                        <button class="swatch inverse-theme-pen-swatch" data-light-color="#ffffff" data-dark-color="#222222" data-light-label="White pen for light theme" data-dark-label="Black pen for dark theme" data-color="paper" style="--swatch:#ffffff" type="button" aria-label="White pen for light theme" title="White pen for light theme; black pen for dark theme"></button>
+                        <button class="swatch" data-color="#d9423a" style="--swatch:#d9423a" type="button" aria-label="Red" title="Red"></button>
+                        <button class="swatch" data-color="#e7b416" style="--swatch:#e7b416" type="button" aria-label="Yellow" title="Yellow"></button>
+                        <button class="swatch" data-color="#4f9d38" style="--swatch:#4f9d38" type="button" aria-label="Green" title="Green"></button>
+                        <button class="swatch" data-color="#2f74c0" style="--swatch:#2f74c0" type="button" aria-label="Blue" title="Blue"></button>
+                        <button class="swatch" data-color="#7d4fb5" style="--swatch:#7d4fb5" type="button" aria-label="Violet" title="Violet"></button>
                       </div>
                       <label class="custom-color" title="Choose a custom color">
-                        <input class="color-input" type="color" value="#20242c" aria-label="Custom pen color" />
+                        <input class="color-input" type="color" value="#222222" aria-label="Custom pen color" />
                         <span aria-hidden="true">+</span>
                       </label>
                     </div>
@@ -208,6 +208,24 @@
           <p id="stylus-local-warning" class="qr-dialog-hint stylus-warning" hidden>This page is on a local address, which your phone can’t open. Use the published HTTPS site to connect a phone.</p>
           <button id="stylus-disconnect-button" class="button button-danger" type="button" hidden>Disconnect phone</button>
         </div>
+      </dialog>
+      <dialog id="clear-dialog" class="qr-dialog confirm-dialog" aria-labelledby="clear-dialog-title" aria-describedby="clear-dialog-text">
+        <form class="qr-dialog-panel" method="dialog">
+          <header class="qr-dialog-header">
+            <div>
+              <p class="eyebrow">CLEAR CANVAS</p>
+              <h2 id="clear-dialog-title">Clear for everyone?</h2>
+            </div>
+          </header>
+          <p id="clear-dialog-text" class="qr-dialog-hint confirm-dialog-text">This wipes the shared canvas for everyone in this room. You can bring it back with Restore.</p>
+          <div class="confirm-dialog-actions">
+            <button class="button button-secondary" type="submit" value="cancel" autofocus>Cancel</button>
+            <button class="button button-danger" type="submit" value="clear">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 5V3h4v2m-6 0 1 12h6l1-12M8.5 8v6m3-6v6"/></svg>
+              Clear
+            </button>
+          </div>
+        </form>
       </dialog>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </div>
