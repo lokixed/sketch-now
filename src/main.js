@@ -804,13 +804,36 @@ elements.downloadButton.addEventListener('click', async () => {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    downloadedSignature = drawingSignature(connection?.getStrokes() ?? []);
     showToast('Canvas downloaded as PNG.');
   } catch (error) {
     showToast(error.message);
   }
 });
 
-window.addEventListener('beforeunload', () => {
+// A drawing counts as saved once it is downloaded as a PNG. It is also kept in
+// this browser, but that copy goes if the site's data is cleared.
+let downloadedSignature = null;
+
+function drawingSignature(strokes) {
+  return strokes.map((stroke) => `${stroke.id}:${stroke.points.length}`).join('|');
+}
+
+function hasUnsavedDrawing() {
+  const strokes = connection?.getStrokes() ?? [];
+  return strokes.length > 0 && drawingSignature(strokes) !== downloadedSignature;
+}
+
+// Only asks. Nothing is torn down here, because the person can still cancel.
+window.addEventListener('beforeunload', (event) => {
+  if (!hasUnsavedDrawing()) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+
+// Runs only once the page really is going away.
+window.addEventListener('pagehide', (event) => {
+  if (event.persisted) return;
   renderer.dispose();
   connection?.leave();
   stylusPad?.close();

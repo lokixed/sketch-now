@@ -398,7 +398,8 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 .canvas-live-dot { background: var(--green); }
 .canvas-room-label { color: var(--muted); font-size: var(--text-meta); }
 .canvas-hint { color: var(--muted); font-size: var(--text-meta); }
-.canvas-wrap { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--page); container-type: size; }
+/* overflow: hidden keeps the board's outline from painting over the card's borders. */
+.canvas-wrap { position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 16 / 9; background: var(--page); container-type: size; }
 /* Everyone gets the same 16:9 board, so drawings keep their shape on any screen. */
 #drawing-canvas, .remote-cursors { grid-area: 1 / 1; width: min(100cqw, 177.778cqh); height: min(56.25cqw, 100cqh); }
 #drawing-canvas { display: block; box-shadow: 0 0 0 1px var(--line-soft); cursor: crosshair; touch-action: none; }

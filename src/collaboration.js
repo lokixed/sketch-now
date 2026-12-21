@@ -179,7 +179,12 @@ export async function connectToRoom(roomId, callbacks = {}) {
     callbacks.onError?.(error?.message || 'A room connection error occurred.');
   });
 
+  // The tab is hidden well before it unloads, which leaves the write time to finish.
+  const saveWhenHidden = () => {
+    if (document.visibilityState === 'hidden') save();
+  };
   window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', saveWhenHidden);
   notifyPresence();
 
   return {
@@ -275,6 +280,7 @@ export async function connectToRoom(roomId, callbacks = {}) {
       save();
       disposed = true;
       window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', saveWhenHidden);
       await room.leave();
     }
   };
